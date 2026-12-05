@@ -10,6 +10,7 @@
 # MAGIC * `silver.weather_hourly` and every gold table are unchanged.
 # MAGIC
 # MAGIC The file is logged in `ops.ingest_log` with `endpoint = 'demo'` so the completeness check still balances.
+# MAGIC Run it through the `heatshield_live_demo` job: inject → pipeline refresh → show what was caught → quality gate.
 
 # COMMAND ----------
 
@@ -54,16 +55,3 @@ spark.sql(f"""
           200, {len(body)}, '{hashlib.sha256(body).hexdigest()}', '{path}', 'ok', 'live-demo faulty file')
 """)
 print("landed", path)
-
-# COMMAND ----------
-
-# MAGIC %md ### After running the pipeline, look at what was caught
-
-# COMMAND ----------
-
-display(spark.sql(f"""
-  SELECT failed_rule, observed_at, temperature_c, relative_humidity_pct, wet_bulb_c, source_file
-  FROM {CATALOG}.silver.weather_hourly_quarantine
-  ORDER BY landed_at DESC, observed_at
-  LIMIT 20
-"""))

@@ -1,0 +1,32 @@
+resources:
+  jobs:
+    heatshield_live_demo:
+      name: heatshield_live_demo
+      description: >
+        Live demo: a faulty 'sensor' file lands → the pipeline quarantines every impossible reading →
+        the quality gate still passes. Safe to run repeatedly.
+      max_concurrent_runs: 1
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+      tasks:
+        - task_key: inject_faulty_file
+          notebook_task:
+            notebook_path: ../notebooks/90_demo_inject_bad_readings.py
+        - task_key: refresh_lakehouse
+          depends_on:
+            - task_key: inject_faulty_file
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.heatshield_medallion.id}
+        - task_key: show_what_was_caught
+          depends_on:
+            - task_key: refresh_lakehouse
+          notebook_task:
+            notebook_path: ../notebooks/91_demo_show_quarantine.py
+        - task_key: quality_gate
+          depends_on:
+            - task_key: show_what_was_caught
+          notebook_task:
+            notebook_path: ../notebooks/03_validate.py
+      tags:
+        project: heatshield

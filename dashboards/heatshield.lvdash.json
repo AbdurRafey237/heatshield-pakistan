@@ -15,7 +15,8 @@
       "displayName": "Heatwave events",
       "queryLines": [
         "SELECT e.*, c.region\n",
-        "FROM heatshield.gold.heatwave_events e JOIN heatshield.silver.dim_city c USING (city_id)"
+        "FROM heatshield.gold.heatwave_events e JOIN heatshield.silver.dim_city c USING (city_id)\n",
+        "ORDER BY e.heat_load_c_days DESC"
       ]
     },
     {

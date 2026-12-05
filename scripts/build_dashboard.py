@@ -21,7 +21,8 @@ datasets = [
         f"FROM {CAT}.gold.city_daily_status s JOIN {CAT}.silver.dim_city c USING (city_id)"]},
     {"name": "ds_events", "displayName": "Heatwave events", "queryLines": [
         "SELECT e.*, c.region\n",
-        f"FROM {CAT}.gold.heatwave_events e JOIN {CAT}.silver.dim_city c USING (city_id)"]},
+        f"FROM {CAT}.gold.heatwave_events e JOIN {CAT}.silver.dim_city c USING (city_id)\n",
+        "ORDER BY e.heat_load_c_days DESC"]},
     {"name": "ds_yearly", "displayName": "Yearly summary", "queryLines": [
         f"SELECT * FROM {CAT}.gold.city_yearly_summary"]},
     {"name": "ds_latest", "displayName": "Latest status", "queryLines": [
