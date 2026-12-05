@@ -1,0 +1,152 @@
+\hypertarget{phase-5--serve-and-validate}{%
+\subsection{Phase 5 · Serve and
+validate}\label{phase-5--serve-and-validate}}
+
+\hypertarget{how-results-are-exposed}{%
+\subsubsection{How results are
+exposed}\label{how-results-are-exposed}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.1361}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4320}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4320}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Consumer
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Interface
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+What they get
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Decision-makers & \textbf{AI/BI
+dashboard} "HeatShield Pakistan --- heat
+stress monitor" (bundle resource,
+\texttt{dashboards/\allowbreak{}heatshield.\allowbreak{}lvdash.\allowbreak{}json})
+& KPI tiles, monthly peak wet-bulb by
+city, heatwave days per year,
+dangerous-hours ranking, heat calendar,
+Tmax anomalies, most severe heatwaves,
+latest status, population exposure;
+filters for city, region and dates \\
+Anyone & \textbf{Genie agent "Ask
+HeatShield"} over 7 gold/silver tables
+with written instructions
+(\texttt{sql/\allowbreak{}genie\_\allowbreak{}space.\allowbreak{}md}) &
+Plain-English questions answered with
+SQL \\
+Analysts & \textbf{Curated gold tables}
+in Unity Catalog via the SQL warehouse &
+\texttt{gold.\allowbreak{}heatwave\_\allowbreak{}events},
+\texttt{gold.\allowbreak{}city\_\allowbreak{}daily\_\allowbreak{}status},
+\ldots{} \\
+\end{longtable}
+
+\hypertarget{proof-the-output-is-correct}{%
+\subsubsection{Proof the output is
+correct}\label{proof-the-output-is-correct}}
+
+The job\textquotesingle s last task
+(\texttt{notebooks/\allowbreak{}03\_\allowbreak{}validate.\allowbreak{}py})
+runs \textbf{14 checks} after every
+refresh, writes them to
+\texttt{ops.\allowbreak{}dq\_\allowbreak{}results} and fails the
+run if any error-level check fails.
+Hand-run versions are in
+\texttt{sql/\allowbreak{}validation\_\allowbreak{}queries.\allowbreak{}sql}.
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.0686}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.5096}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.1755}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2463}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+\#
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Check
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Group
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Result (5 Dec 2026)
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+1 & Every landed file reached bronze &
+completeness & 0 missing $\checkmark$ \\
+2 & Every city has gold rows &
+completeness & 0 missing $\checkmark$ \\
+3 & Hourly series has no gaps &
+completeness & 0 cities with gaps $\checkmark$ \\
+4 & One row per city-hour in silver &
+uniqueness & 0 duplicates $\checkmark$ \\
+5 & One row per city-day in gold &
+uniqueness & 0 duplicates $\checkmark$ \\
+6 & No nulls in keys/measures & validity
+& 0 $\checkmark$ \\
+7 & Wet-bulb never above air temperature
+& validity & 0 violations $\checkmark$ \\
+8 & Quarantine rate \textless{} 1 \% &
+validity & 0.0 \% $\checkmark$ \\
+9 & Stull wet-bulb agrees with source
+(mean abs diff \textless{} 0.3 °C) &
+accuracy & \textbf{0.053 °C} $\checkmark$ \\
+10 & Σ gold hours = silver rows &
+accuracy & difference 0 $\checkmark$ \\
+11 & Gold daily maxima recompute exactly
+from silver & accuracy & 0 mismatches
+$\checkmark$ \\
+12 & June 2015 Karachi heatwave detected
+& business logic & event 18--23 Jun 2015
+$\checkmark$ \\
+13 & Late-May 2024 Sindh heatwave
+detected (Jacobabad) & business logic &
+event 15--31 May 2024 $\checkmark$ \\
+14 & Data is fresh (≤ 10 days old) &
+freshness & 5 days $\checkmark$ \\
+\end{longtable}
+
+\textbf{Extra cross-check:} the Genie
+agent\textquotesingle s answer to "Which
+five heatwaves had the highest heat
+load?" matched the hand-written SQL row
+for row (Multan 2024, Gwadar 2017,
+Turbat 2017, Nawabshah 2024, D.I. Khan
+2024).
+
+\textbf{External sanity checks:} the
+highest ERA5 temperature in the whole
+dataset --- Turbat, 53.5 °C during the
+28--29 May 2017 event --- is within 0.2
+°C of the WMO-verified station record of
+53.7 °C (±0.4 °C) at Turbat on 28 May
+2017. The Karachi event peaks on 20 June
+2015, the day the station recorded 44.8
+°C.
+
+\hypertarget{end-to-end-from-a-clean-state}{%
+\subsubsection{End-to-end from a clean
+state}\label{end-to-end-from-a-clean-state}}
+
+The first run (5 Dec 2026, run ID ending
+\ldots1536) started from an empty
+catalog --- no landing files, no tables
+--- and completed
+\texttt{ingest\ →\ pipeline\ →\ validate}
+in \textbf{12 min 14 s} (ingest 9 m 48 s
+for 192 API calls, pipeline 1 m 52 s,
+validation 32 s), reading 22.5 M rows
+and writing 3.5 M. To repeat it: drop
+the \texttt{heatshield} catalog, run
+\texttt{00\_\allowbreak{}setup}, deploy the bundle,
+run the job with \texttt{mode=\allowbreak{}backfill}.

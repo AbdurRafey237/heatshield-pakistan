@@ -1,0 +1,103 @@
+\hypertarget{live-demo-runbook--4-minutes}{%
+\subsection{Live demo runbook (≈ 4
+minutes)}\label{live-demo-runbook--4-minutes}}
+
+\textbf{Before the talk (10 min
+earlier)}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  Log in to Databricks; open these tabs:
+  the dashboard, the Genie agent "Ask
+  HeatShield", \emph{Jobs \& Pipelines →
+  heatshield\_live\_demo}, and
+  \emph{Catalog → heatshield → silver →
+  weather\_hourly\_quarantine}.
+\item
+  Start the SQL warehouse (open the
+  dashboard once) so the first query is
+  not cold.
+\item
+  Check the last
+  \texttt{heatshield\_\allowbreak{}daily\_\allowbreak{}refresh}
+  run is green.
+\end{enumerate}
+
+\textbf{On stage}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.0582}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4437}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4981}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Time
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Do
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Say
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+0:00 & Dashboard → hover the 2024 bar,
+then filter \textbf{City = Jacobabad} &
+"Every number here is computed by the
+pipeline from 1.67 million hourly rows.
+May 2024 is the worst month we have." \\
+0:45 & \texttt{heatshield\_\allowbreak{}live\_\allowbreak{}demo} →
+\textbf{Run now} & "A faulty file is
+arriving --- temperatures of 99.9 °C,
+humidity of 140 \%." \\
+1:00 & While it runs: open the pipeline
+graph from the run & "Auto Loader picks
+up only the new file; the expectations
+decide what happens to each row." \\
+2:15 & Task
+\texttt{show\_\allowbreak{}what\_\allowbreak{}was\_\allowbreak{}caught} output,
+then the quarantine table & "Six
+impossible readings, six rows in
+quarantine, each tagged with the rule it
+broke --- and zero reached silver." \\
+2:45 & Task \texttt{quality\_\allowbreak{}gate} is
+green & "The quality gate still passes:
+bad data was contained, not ignored." \\
+3:00 & Genie: \emph{"Which five
+heatwaves had the highest heat load?"} &
+"Anyone can ask the lakehouse a question
+in English." \\
+3:45 & Back to the dashboard & "Free
+tier, \$0, fully reproducible from the
+GitHub repo." \\
+\end{longtable}
+
+\textbf{If something fails}
+
+\begin{itemize}
+\tightlist
+\item
+  Run is slow (cold serverless start):
+  talk through the screenshots in
+  Appendix A of the Supplementary Report
+  (Figures A5--A9) while it finishes.
+\item
+  Genie is slow: show the same answer
+  from
+  \texttt{sql/\allowbreak{}validation\_\allowbreak{}queries.\allowbreak{}sql}
+  query 5 / the dashboard table.
+\item
+  No internet: use the
+  slides\textquotesingle{} backup
+  screenshots (deck appendix).
+\end{itemize}
+
+The demo is safe to repeat: each run
+lands one more clearly-named
+\texttt{DEMO\_\allowbreak{}sensor\_\allowbreak{}glitch\_\allowbreak{}*.\allowbreak{}json}
+file and adds six rows to the quarantine
+table; silver and gold never change.

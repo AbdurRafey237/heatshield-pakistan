@@ -32,6 +32,16 @@
 → **Lakeflow pipeline** (expectations, quarantine, AUTO CDC) into silver → **materialized views** in gold →
 **dashboard + Genie**. One **Lakeflow Job** runs it daily; one **bundle** deploys it all from this repo.
 
+## 📄 Deliverables
+
+| | |
+|---|---|
+| 🎤 [Presentation](presentation/Presentation.pdf) | 10 slides: problem, platform, architecture, pipeline, results, cost & security, lessons, next steps |
+| 🧭 [Understanding Report](report/UnderstandingReport.pdf) | 2 pages: what Databricks is, why we chose it, how we designed, validated and secured the system |
+| 📚 [Supplementary Report](report/SupplementaryReport.pdf) | Full technical report, our phase notes, references, all screenshots and the configuration/code |
+
+<sub>By Abdur Rafey (481971) and Nameer Ahmed (454029).</sub>
+
 ## 🚀 Run it yourself (≈ 15 min, free)
 
 1. Sign up for **[Databricks Free Edition](https://www.databricks.com/learn/free-edition)**.
@@ -53,8 +63,9 @@
 | `sql/` | Hand-run validation queries · Genie agent set-up |
 | `config/cities.csv` | The 16 monitored cities |
 | `docs/` | Phase-by-phase notes, data dictionary, demo runbook, cost & lessons learned |
-| `report/` | IEEE-format LaTeX report + PDF |
-| `presentation/` | 12-minute deck |
+| `scripts/` | Dashboard, report-figure and Supplementary Report build scripts |
+| `report/` | **Supplementary Report** (LaTeX source + PDF: full write-up, phase notes, references, screenshot appendix) · **Understanding Report** (2-page PDF) |
+| `presentation/` | **Presentation** — 10-slide PDF ending in the live demo |
 | `tests/` | Local Spark smoke test of the pipeline SQL |
 
 ## 📊 Data & licences

@@ -1,0 +1,298 @@
+\hypertarget{data-dictionary}{%
+\subsection{Data
+dictionary}\label{data-dictionary}}
+
+All objects live in Unity Catalog
+catalog \textbf{\texttt{heatshield}}.
+Times are local Pakistan time (PKT,
+UTC+5, no DST).
+
+\hypertarget{landing-volume-landingraw}{%
+\subsubsection{\texorpdfstring{Landing
+(volume
+\texttt{landing.\allowbreak{}raw})}{Landing (volume landing.raw)}}\label{landing-volume-landingraw}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3904}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.0834}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.5263}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Path
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Format
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Content
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{open\_\allowbreak{}meteo/\allowbreak{}archive/\allowbreak{}city=\allowbreak{}\textless{}id\textgreater{}/\allowbreak{}year=\allowbreak{}\textless{}yyyy\textgreater{}/\allowbreak{}*.\allowbreak{}json}
+& JSON & Open-Meteo \texttt{/\allowbreak{}v1/\allowbreak{}archive}
+response: \texttt{latitude},
+\texttt{longitude}, \texttt{elevation},
+\texttt{timezone},
+\texttt{hourly\_\allowbreak{}units},
+\texttt{hourly\{time{[}{]},\ temperature\_\allowbreak{}2m{[}{]},\ relative\_\allowbreak{}humidity\_\allowbreak{}2m{[}{]},\ dew\_\allowbreak{}point\_\allowbreak{}2m{[}{]},\ apparent\_\allowbreak{}temperature{[}{]},\ wet\_\allowbreak{}bulb\_\allowbreak{}temperature\_\allowbreak{}2m{[}{]},\ wind\_\allowbreak{}speed\_\allowbreak{}10m{[}{]},\ shortwave\_\allowbreak{}radiation{[}{]},\ precipitation{[}{]}\}} \\
+\texttt{open\_\allowbreak{}meteo/\allowbreak{}geocoding/\allowbreak{}city=\allowbreak{}\textless{}id\textgreater{}/\allowbreak{}*.\allowbreak{}json}
+& JSON & Open-Meteo \texttt{/\allowbreak{}v1/\allowbreak{}search}
+response (\texttt{results{[}0{]}} = the
+city) \\
+\texttt{open\_\allowbreak{}meteo/\allowbreak{}reference/\allowbreak{}cities\_\allowbreak{}*.\allowbreak{}csv}
+& CSV &
+\texttt{city\_\allowbreak{}id,\ query\_\allowbreak{}name,\ region,\ priority} \\
+\end{longtable}
+
+\hypertarget{bronze}{%
+\subsubsection{Bronze}\label{bronze}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3526}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.1867}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4607}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Table
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Grain
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Key columns
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{bronze.\allowbreak{}open\_\allowbreak{}meteo\_\allowbreak{}archive\_\allowbreak{}raw}
+(streaming table) & 1 row per landed
+file & \texttt{city\_\allowbreak{}id}, raw payload
+columns, \texttt{\_\allowbreak{}rescued\_\allowbreak{}data},
+\texttt{source\_\allowbreak{}file},
+\texttt{landed\_\allowbreak{}at},
+\texttt{bronze\_\allowbreak{}loaded\_\allowbreak{}at} \\
+\texttt{bronze.\allowbreak{}open\_\allowbreak{}meteo\_\allowbreak{}geocoding\_\allowbreak{}raw}
+(streaming table) & 1 row per landed
+file & \texttt{city\_\allowbreak{}id},
+\texttt{results}, \texttt{source\_\allowbreak{}file},
+\texttt{landed\_\allowbreak{}at} \\
+\end{longtable}
+
+\hypertarget{silver}{%
+\subsubsection{Silver}\label{silver}}
+
+\hypertarget{silverweather_hourly-streaming-table-auto-cdc-scd-1--1-row-per-city_id-observed_at}{%
+\paragraph{\texorpdfstring{\texttt{silver.\allowbreak{}weather\_\allowbreak{}hourly}
+(streaming table, AUTO CDC SCD 1) --- 1
+row per
+\texttt{(city\_\allowbreak{}id,\ observed\_\allowbreak{}at)}}{silver.weather\_hourly (streaming table, AUTO CDC SCD 1) --- 1 row per (city\_id, observed\_at)}}\label{silverweather_hourly-streaming-table-auto-cdc-scd-1--1-row-per-city_id-observed_at}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3150}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.2110}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4740}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Column
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Type
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Unit / meaning
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+city\_id & string & e.g.
+\texttt{karachi} \\
+observed\_at & timestamp & hour, PKT \\
+obs\_date, obs\_hour & date, int &
+derived from \texttt{observed\_\allowbreak{}at} \\
+temperature\_c & double & air
+temperature at 2 m, °C \\
+relative\_humidity\_pct & double & \% \\
+dew\_point\_c & double & °C \\
+apparent\_temperature\_c & double & °C
+("feels like", from the source) \\
+wet\_bulb\_c & double & wet-bulb
+temperature at 2 m from the source,
+°C \\
+wet\_bulb\_stull\_c & double & wet-bulb
+from Stull (2011), °C --- independent
+check \\
+heat\_index\_c & double & NOAA heat
+index (Rothfusz + NWS adjustments),
+°C \\
+wind\_speed\_kmh & double & 10 m wind,
+km/h \\
+shortwave\_radiation\_wm2 & double &
+W/m² \\
+precipitation\_mm & double & mm in the
+hour \\
+grid\_latitude, grid\_longitude & double
+& ERA5 grid cell actually used \\
+source\_file, landed\_at & string,
+timestamp & lineage \\
+\end{longtable}
+
+\texttt{silver.\allowbreak{}weather\_\allowbreak{}hourly\_\allowbreak{}validated}
+has the same columns (append-only, all
+versions);
+\texttt{silver.\allowbreak{}weather\_\allowbreak{}hourly\_\allowbreak{}quarantine}
+adds \texttt{failed\_\allowbreak{}rule}.
+
+\hypertarget{silverdim_city-materialized-view--1-row-per-city}{%
+\paragraph{\texorpdfstring{\texttt{silver.\allowbreak{}dim\_\allowbreak{}city}
+(materialized view) --- 1 row per
+city}{silver.dim\_city (materialized view) --- 1 row per city}}\label{silverdim_city-materialized-view--1-row-per-city}}
+
+\texttt{city\_\allowbreak{}id}, \texttt{city\_\allowbreak{}name},
+\texttt{region} (Coastal / Sindh plains
+/ Punjab plains / Balochistan / North),
+\texttt{province}, \texttt{latitude},
+\texttt{longitude},
+\texttt{elevation\_\allowbreak{}m},
+\texttt{population} (GeoNames),
+\texttt{geonames\_\allowbreak{}id},
+\texttt{priority}.
+
+\hypertarget{gold-materialized-views}{%
+\subsubsection{Gold (materialized
+views)}\label{gold-materialized-views}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.2408}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.1432}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.6161}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+View
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Grain
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Main columns
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{city\_\allowbreak{}daily\_\allowbreak{}heat} & city-day &
+\texttt{hours\_\allowbreak{}observed},
+\texttt{tmax\_\allowbreak{}c}, \texttt{tmin\_\allowbreak{}c},
+\texttt{tmean\_\allowbreak{}c},
+\texttt{rh\_\allowbreak{}mean\_\allowbreak{}pct},
+\texttt{wet\_\allowbreak{}bulb\_\allowbreak{}max\_\allowbreak{}c},
+\texttt{heat\_\allowbreak{}index\_\allowbreak{}max\_\allowbreak{}c},
+\texttt{feels\_\allowbreak{}like\_\allowbreak{}max\_\allowbreak{}c},
+\texttt{hours\_\allowbreak{}wb\_\allowbreak{}ge\_\allowbreak{}26/\allowbreak{}28/\allowbreak{}31},
+\texttt{hours\_\allowbreak{}t\_\allowbreak{}ge\_\allowbreak{}45},
+\texttt{precip\_\allowbreak{}mm},
+\texttt{wind\_\allowbreak{}max\_\allowbreak{}kmh} \\
+\texttt{city\_\allowbreak{}heat\_\allowbreak{}thresholds} & city &
+\texttt{tmax\_\allowbreak{}p95\_\allowbreak{}c},
+\texttt{tmax\_\allowbreak{}median\_\allowbreak{}c},
+\texttt{wet\_\allowbreak{}bulb\_\allowbreak{}p95\_\allowbreak{}c},
+\texttt{baseline\_\allowbreak{}days},
+\texttt{baseline\_\allowbreak{}start/\allowbreak{}end}
+(2015--2024) \\
+\texttt{city\_\allowbreak{}daily\_\allowbreak{}status} & city-day
+& daily metrics + \texttt{tmax\_\allowbreak{}p95\_\allowbreak{}c},
+\texttt{tmax\_\allowbreak{}excess\_\allowbreak{}c},
+\texttt{is\_\allowbreak{}hot\_\allowbreak{}day},
+\texttt{in\_\allowbreak{}heatwave},
+\texttt{heatwave\_\allowbreak{}event\_\allowbreak{}id},
+\texttt{heat\_\allowbreak{}stress\_\allowbreak{}rank} (0--3),
+\texttt{heat\_\allowbreak{}stress\_\allowbreak{}level} \\
+\texttt{heatwave\_\allowbreak{}events} & event &
+\texttt{heatwave\_\allowbreak{}event\_\allowbreak{}id},
+\texttt{city\_\allowbreak{}name},
+\texttt{start\_\allowbreak{}date},
+\texttt{end\_\allowbreak{}date},
+\texttt{duration\_\allowbreak{}days},
+\texttt{peak\_\allowbreak{}tmax\_\allowbreak{}c},
+\texttt{peak\_\allowbreak{}date},
+\texttt{peak\_\allowbreak{}wet\_\allowbreak{}bulb\_\allowbreak{}c},
+\texttt{peak\_\allowbreak{}heat\_\allowbreak{}index\_\allowbreak{}c},
+\texttt{heat\_\allowbreak{}load\_\allowbreak{}c\_\allowbreak{}days},
+\texttt{hours\_\allowbreak{}wb\_\allowbreak{}ge\_\allowbreak{}28},
+\texttt{severity} \\
+\texttt{city\_\allowbreak{}yearly\_\allowbreak{}summary} &
+city-year & \texttt{hot\_\allowbreak{}days},
+\texttt{heatwave\_\allowbreak{}days},
+\texttt{heatwave\_\allowbreak{}events},
+\texttt{max\_\allowbreak{}tmax\_\allowbreak{}c},
+\texttt{max\_\allowbreak{}wet\_\allowbreak{}bulb\_\allowbreak{}c},
+\texttt{hours\_\allowbreak{}wb\_\allowbreak{}ge\_\allowbreak{}26/\allowbreak{}28/\allowbreak{}31},
+\texttt{mean\_\allowbreak{}tmax\_\allowbreak{}may\_\allowbreak{}jul\_\allowbreak{}c},
+\texttt{population},
+\texttt{person\_\allowbreak{}hours\_\allowbreak{}wb\_\allowbreak{}ge\_\allowbreak{}28} \\
+\texttt{city\_\allowbreak{}monthly\_\allowbreak{}anomaly} &
+city-month & \texttt{month\_\allowbreak{}start},
+\texttt{mean\_\allowbreak{}tmax\_\allowbreak{}c},
+\texttt{normal\_\allowbreak{}tmax\_\allowbreak{}c},
+\texttt{tmax\_\allowbreak{}anomaly\_\allowbreak{}c},
+\texttt{max\_\allowbreak{}wet\_\allowbreak{}bulb\_\allowbreak{}c},
+\texttt{days} \\
+\texttt{city\_\allowbreak{}latest\_\allowbreak{}status} & city &
+latest complete day + 7-day max
+wet-bulb, \texttt{in\_\allowbreak{}heatwave},
+coordinates, population \\
+\end{longtable}
+
+\hypertarget{definitions}{%
+\paragraph{Definitions}\label{definitions}}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Hot day:}
+  \texttt{tmax\_\allowbreak{}c\ ≥\ tmax\_\allowbreak{}p95\_\allowbreak{}c} (the
+  city\textquotesingle s own 95th
+  percentile, 2015--2024).
+\item
+  \textbf{Heatwave:} ≥ 3 consecutive hot
+  days. \textbf{Heat load} = Σ (Tmax −
+  threshold) over the event.
+\item
+  \textbf{Severity:} Extreme if ≥ 7 days
+  or heat load ≥ 12 °C·days; Severe if ≥
+  5 days or ≥ 5 °C·days; else Moderate.
+\item
+  \textbf{Stress level} (daily max
+  wet-bulb): Normal \textless{} 26 °C ≤
+  Caution \textless{} 28 °C ≤ Danger
+  \textless{} 31 °C ≤ Extreme.
+\end{itemize}
+
+\hypertarget{ops}{%
+\subsubsection{Ops}\label{ops}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.2302}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.7698}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Table
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Content
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{ops.\allowbreak{}ingest\_\allowbreak{}log} & one row per
+API request: run, endpoint, date range,
+HTTP status, bytes, SHA-256, file path,
+status \\
+\texttt{ops.\allowbreak{}dq\_\allowbreak{}results} & one row per
+check per validation run: group,
+severity, observed value, passed \\
+\end{longtable}

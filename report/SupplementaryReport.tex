@@ -1,0 +1,219 @@
+% HeatShield Pakistan — Supplementary Report
+% Build: python3 scripts/build_supplementary.py   (XeLaTeX via latexmk)
+\documentclass[11pt,a4paper]{article}
+
+%---------------------------------------------------------------- packages
+\usepackage[a4paper,top=24mm,bottom=24mm,left=24mm,right=24mm,headheight=14pt]{geometry}
+\usepackage{fontspec}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,array,longtable,calc,tabularx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{fvextra}
+\usepackage{textcomp}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{calc,fadings}
+\usepackage[most]{tcolorbox}
+\usepackage{microtype}
+\usepackage{cite}
+\usepackage[colorlinks=true,linkcolor=rust,citecolor=rust,urlcolor=linkblue,bookmarksnumbered]{hyperref}
+\usepackage{bookmark}
+
+%---------------------------------------------------------------- fonts
+\setmainfont{TeX Gyre Pagella}
+\setsansfont{Fira Sans}[UprightFont=* Light, BoldFont=* SemiBold, ItalicFont=* Light Italic, BoldItalicFont=* SemiBold Italic]
+\setmonofont{DejaVu Sans Mono}[Scale=0.84]
+\newfontfamily\headfont{Fira Sans}[UprightFont=* SemiBold, BoldFont=* Bold]
+\newfontfamily\lightfont{Fira Sans}[UprightFont=* Light, BoldFont=* Medium]
+
+%---------------------------------------------------------------- colours
+\definecolor{plum}{HTML}{1A0F1F}
+\definecolor{paper}{HTML}{FBF7F2}
+\definecolor{sand}{HTML}{F3E9DF}
+\definecolor{orange}{HTML}{EF6C2F}
+\definecolor{heat}{HTML}{C81E3A}
+\definecolor{rust}{HTML}{A8401A}
+\definecolor{linkblue}{HTML}{1F4E9A}
+\definecolor{kw}{HTML}{1F4E9A}
+\definecolor{cm}{HTML}{6B7280}
+\definecolor{rule}{HTML}{D6C7B8}
+
+%---------------------------------------------------------------- helpers used by the body
+\newcommand{\dC}{\,\textdegree{}C}
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\lstset{basicstyle=\ttfamily\footnotesize, keywordstyle=\color{kw}\bfseries, commentstyle=\color{cm}\itshape,
+  columns=fullflexible, breaklines=true, frame=lines, framerule=0.4pt, rulecolor=\color{rule},
+  xleftmargin=4pt, xrightmargin=4pt, aboveskip=6pt, belowskip=6pt,
+  morekeywords={CREATE,OR,REFRESH,STREAMING,TABLE,MATERIALIZED,VIEW,AS,SELECT,FROM,WHERE,STREAM,FLOW,AUTO,CDC,INTO,KEYS,SEQUENCE,BY,STORED,SCD,TYPE,CONSTRAINT,EXPECT,ON,VIOLATION,DROP,ROW,CASE,WHEN,THEN,END,OVER,PARTITION,ORDER,GROUP,COUNT,MIN,STRUCT,LATERAL,inline,arrays_zip}}
+\fvset{breaklines=true,breakanywhere=true}
+
+%---------------------------------------------------------------- layout
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{3em}
+\setlist{itemsep=2pt,topsep=3pt}
+\captionsetup{font={small,sf},labelfont={bf,color=rust},labelsep=period,margin=4mm}
+\captionsetup[lstlisting]{font={small,sf},labelfont={bf,color=rust}}
+
+\titleformat{\part}[display]{\headfont\Huge\color{plum}}{\lightfont\large\color{orange}\MakeUppercase{Part \thepart}}{4pt}{}[{\color{orange}\titlerule[1.5pt]}]
+\titlespacing*{\part}{0pt}{0pt}{18pt}
+\titleformat{\section}{\headfont\Large\color{plum}}{\color{heat}\thesection}{0.6em}{}
+\titleformat{\subsection}{\headfont\large\color{plum}}{\color{heat}\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\headfont\normalsize\color{rust}}{\thesubsubsection}{0.6em}{}
+\titleformat{\paragraph}[runin]{\headfont\normalsize\color{plum}}{}{0pt}{}[.]
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+\titlespacing*{\subsection}{0pt}{12pt}{4pt}
+\titlespacing*{\subsubsection}{0pt}{9pt}{3pt}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+
+\renewcommand{\cfttoctitlefont}{\headfont\LARGE\color{plum}}
+\renewcommand{\cftpartfont}{\headfont\color{heat}}
+\renewcommand{\cftpartpagefont}{\headfont\color{heat}}
+\renewcommand{\cftsecfont}{\headfont}
+\renewcommand{\cftsecpagefont}{\headfont}
+\setlength{\cftbeforesecskip}{3pt}
+\setlength{\cftbeforepartskip}{10pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\lightfont\footnotesize\color{cm}HeatShield Pakistan \textbullet\ Supplementary Report}
+\fancyhead[R]{\lightfont\footnotesize\color{cm}\leftmark}
+\fancyfoot[C]{\lightfont\small\color{plum}\thepage}
+\renewcommand{\headrule}{{\color{orange}\hrule height 0.6pt}}
+\renewcommand{\sectionmark}[1]{\markboth{#1}{}}
+\fancypagestyle{plain}{\fancyhf{}\renewcommand{\headrule}{}\fancyfoot[C]{\lightfont\small\color{plum}\thepage}}
+
+\tcbset{linkbox/.style={enhanced,colback=paper,colframe=rule,boxrule=0.5pt,arc=2mm,left=4mm,right=4mm,top=3mm,bottom=3mm,
+  fonttitle=\headfont\small,coltitle=plum,colbacktitle=sand,attach boxed title to top left={yshift=-2mm,xshift=4mm},boxed title style={boxrule=0pt,arc=1mm}}}
+
+
+\hypersetup{pdftitle={HeatShield Pakistan - Supplementary Report},pdfauthor={Abdur Rafey (481971), Nameer Ahmed (454029)}}
+
+\begin{document}
+
+%================================================================ TITLE PAGE
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[plum] (current page.north west) rectangle ($(current page.north east)+(0,-118mm)$);
+  \shade[left color=orange,right color=heat] ($(current page.north west)+(0,-118mm)$) rectangle ($(current page.north east)+(0,-121mm)$);
+  \node[anchor=north west,text width=165mm,align=left] at ($(current page.north west)+(22mm,-26mm)$) {%
+    {\lightfont\small\color{orange}\addfontfeature{LetterSpace=12}PADS PROJECT \textbullet\ SUPPLEMENTARY REPORT}\\[9mm]
+    {\headfont\fontsize{40}{44}\selectfont\color{white}HeatShield\hspace{0.28em}Pakistan}\\[6mm]
+    {\lightfont\Large\color{paper}A serverless lakehouse on Databricks for monitoring\\[1mm] dangerous humid heat and detecting heatwaves}\\[10mm]
+    {\headfont\large\color{white}Abdur Rafey (481971) \quad\textbullet\quad Nameer Ahmed (454029)}\\[2mm]
+    {\lightfont\normalsize\color{rule}December 2026}};
+\end{tikzpicture}
+
+\vspace*{106mm}
+
+{\small\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{@{}>{\headfont\leavevmode\color{plum}}p{27mm}X@{}}
+Platform & Databricks Free Edition (serverless): Unity Catalog, Delta Lake, Auto Loader, Lakeflow Declarative Pipelines, Lakeflow Jobs, Databricks SQL, AI/BI dashboard, Genie \\
+Data & ERA5 hourly reanalysis via the Open-Meteo Historical Weather API; 16 Pakistani cities, 2015--2026 (1.67 million city-hours) \\
+Outcome & Daily wet-bulb heat-stress metrics and 514 detected heatwaves; 14 of 14 automated quality checks passed; \$0 cost \\
+Companions & \textit{Presentation} (10 slides) and \textit{Understanding Report} (2 pages). This report holds the full technical detail, our phase notes, the references and the screenshot appendix. \\
+\end{tabularx}}
+
+\vspace{7mm}
+\begin{tcolorbox}[linkbox,title=Important links]
+\small\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{@{}>{\headfont\leavevmode\color{plum}}p{52mm}X@{}}
+Project repository & \href{https://github.com/AbdurRafey237/heatshield-pakistan}{\ttfamily github.com/AbdurRafey237/heatshield-pakistan} \\
+Dataset API (weather) & \href{https://open-meteo.com/en/docs/historical-weather-api}{\ttfamily open-meteo.com/en/docs/historical-weather-api} \\
+Dataset (ERA5, Copernicus) & \href{https://doi.org/10.24381/cds.adbb2d47}{\ttfamily doi.org/10.24381/cds.adbb2d47} \\
+Geocoding API & \href{https://open-meteo.com/en/docs/geocoding-api}{\ttfamily open-meteo.com/en/docs/geocoding-api} \\
+Open-Meteo source code & \href{https://github.com/open-meteo/open-meteo}{\ttfamily github.com/open-meteo/open-meteo} \\
+Platform documentation & \href{https://docs.databricks.com/aws/en/getting-started/free-edition}{\ttfamily docs.databricks.com/aws/en/getting-started/free-edition} \\
+\end{tabularx}
+\end{tcolorbox}
+
+\vfill
+{\lightfont\footnotesize\color{cm}Weather data: ERA5 via Open-Meteo, CC BY 4.0, contains modified Copernicus Climate Change Service information. Code: MIT licence. Workspace URL, IDs and e-mail are redacted in all screenshots.}
+\end{titlepage}
+
+%================================================================ CONTENTS
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+%================================================================ PART I
+\part{Technical report}
+\input{parts/report_body}
+
+%================================================================ PART II
+\clearpage
+\part{Project notes}
+\markboth{Project notes}{}
+These are the short notes we kept while working through the six project phases, plus the data dictionary and the runbook for the live demo. They are reproduced from the \texttt{docs/} folder of the repository, where they are kept up to date.
+
+\section{Phase notes}
+\input{parts/notes_01_platform_notes}
+\input{parts/notes_02_architecture}
+\input{parts/notes_03_ingest_and_store}
+\input{parts/notes_04_process}
+\input{parts/notes_05_serve_and_validate}
+\input{parts/notes_06_optimise_secure_shutdown}
+
+\section{Reference notes}
+\input{parts/notes_data_dictionary}
+\input{parts/notes_demo_runbook}
+
+%================================================================ REFERENCES
+\clearpage
+\phantomsection
+\addcontentsline{toc}{part}{References}
+\markboth{References}{}
+\renewcommand{\refname}{References}
+{\small
+\input{parts/references}
+}
+
+%================================================================ APPENDICES
+\clearpage
+\appendix
+\part*{Appendices}
+\renewcommand{\thefigure}{\thesection\arabic{figure}}
+\renewcommand{\thelstlisting}{\thesection\arabic{lstlisting}}
+
+\section{Screenshots from the build}
+\setcounter{figure}{0}
+\input{parts/appendix_screenshots}
+
+\clearpage
+\section{Supplementary material: configuration and code}
+The listings below are the deployed versions of the files that define the system. Everything else (notebooks, the dashboard definition and the tests) is in the repository.
+
+\subsection{Bundle definition}
+\VerbatimInput[fontsize=\scriptsize,frame=lines,rulecolor=\color{rule},numbers=left,numbersep=4pt,label={databricks.yml}]{../databricks.yml}
+
+\subsection{Pipeline resource}
+\VerbatimInput[fontsize=\scriptsize,frame=lines,rulecolor=\color{rule},numbers=left,numbersep=4pt,label={resources/heatshield.pipeline.yml}]{../resources/heatshield.pipeline.yml}
+
+\subsection{Daily job (ingest, pipeline, quality gate)}
+\VerbatimInput[fontsize=\scriptsize,frame=lines,rulecolor=\color{rule},numbers=left,numbersep=4pt,label={resources/heatshield.job.yml}]{../resources/heatshield.job.yml}
+
+\subsection{City configuration}
+\VerbatimInput[fontsize=\scriptsize,frame=lines,rulecolor=\color{rule},numbers=left,numbersep=4pt,label={config/cities.csv}]{../config/cities.csv}
+
+\subsection{Pipeline: bronze}
+\VerbatimInput[fontsize=\scriptsize,frame=lines,rulecolor=\color{rule},numbers=left,numbersep=4pt,label={pipelines/heatshield/01\_bronze.sql}]{../pipelines/heatshield/01_bronze.sql}
+
+\subsection{Pipeline: silver (expectations, quarantine, AUTO CDC)}
+\VerbatimInput[fontsize=\scriptsize,frame=lines,rulecolor=\color{rule},numbers=left,numbersep=4pt,label={pipelines/heatshield/02\_silver.sql}]{../pipelines/heatshield/02_silver.sql}
+
+\subsection{Pipeline: gold (metrics, thresholds, heatwave events)}
+\VerbatimInput[fontsize=\scriptsize,frame=lines,rulecolor=\color{rule},numbers=left,numbersep=4pt,label={pipelines/heatshield/03\_gold.sql}]{../pipelines/heatshield/03_gold.sql}
+
+\subsection{Correctness queries}
+\VerbatimInput[fontsize=\scriptsize,frame=lines,rulecolor=\color{rule},numbers=left,numbersep=4pt,label={sql/validation\_queries.sql}]{../sql/validation_queries.sql}
+
+\end{document}

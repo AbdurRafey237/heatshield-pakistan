@@ -1,0 +1,17 @@
+00_databricks_free_edition_signup.jpg|Databricks Free Edition sign-up page used to create the project workspace (free, no expiry, daily usage limits).
+01_create_git_folder.jpg|Linking the public GitHub repository to a Databricks Git folder under /Workspace/Shared.
+02_bundle_deployments_panel.jpg|The Declarative Automation Bundle opened in the workspace editor: one job and one pipeline defined as code, ready to deploy.
+03_bundle_deployed.jpg|Deploying the bundle from the workspace: the CLI creates the Lakeflow pipeline and the scheduled job (2 created, 14 files uploaded).
+04_job_run_backfill.jpg|Starting the historical backfill: the same job runs with mode=backfill; the task graph shows ingest → pipeline → data-quality gate.
+05_pipeline_run_completed.jpg|First full pipeline update: 15 datasets refreshed in 1 min 44 s; bronze read 192 landed files, gold produced about 70 K city-days.
+06_pipeline_tables.jpg|Per-table results of the pipeline update: streaming tables (bronze) and materialized views (gold) with output records and expectation status.
+07_pipeline_dag.jpg|The pipeline's dependency graph, inferred automatically from the SQL: landing volume → bronze → validated/quarantine → AUTO CDC silver → gold materialized views.
+07b_pipeline_dag_zoom.png|Close-up of the dependency graph: the exploded view fans out to the validated and quarantine tables; dim_city joins reference and geocoding data.
+08_job_run_succeeded.jpg|End-to-end backfill run succeeded: ingest (9 min 48 s, 192 API calls) → pipeline (1 min 52 s) → data-quality gate (32 s); 22.5 M rows read, 3.5 M written.
+09_dq_gate_passed.jpg|The data-quality gate at the end of the job: 14 of 14 checks passed, so the run is marked successful.
+10_dashboard_overview.jpg|The AI/BI dashboard (deployed from the bundle): 514 heatwave events, a record wet-bulb of 34.1 °C, and monthly peak wet-bulb for all 16 cities, 2015–2026.
+11_dashboard_charts.jpg|Dashboard detail: heatwave days per year by region (2024 is the worst year), hours of dangerous wet-bulb by city, the monthly heat calendar and the Tmax anomaly.
+12_genie_answer.jpg|The 'Ask HeatShield' Genie agent answering a plain-English question; its top five heatwaves match the hand-written SQL in sql/validation_queries.sql exactly.
+13_demo_quarantine.jpg|Live-demo rehearsal: a faulty file with six impossible readings lands; all six are quarantined, each tagged with the rule it broke, and none reach silver.
+14_demo_job_succeeded.jpg|The heatshield_live_demo job: inject faulty file → refresh pipeline → show what was caught → quality gate, all green in 2 min 36 s.
+15_expectations_panel.jpg|Expectation results for the demo update: 6 rows dropped from silver.weather_hourly_validated, broken down by rule; bronze read only the 1 new file and most gold views were skipped as unchanged.

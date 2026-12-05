@@ -1,0 +1,178 @@
+\hypertarget{phase-4--process-and-transform}{%
+\subsection{Phase 4 · Process and
+transform}\label{phase-4--process-and-transform}}
+
+All transformation logic is declarative
+SQL in one \textbf{Lakeflow Spark
+Declarative Pipeline}
+(\texttt{pipelines/\allowbreak{}heatshield/\allowbreak{}*.\allowbreak{}sql},
+pipeline \texttt{heatshield\_\allowbreak{}medallion},
+serverless, triggered).
+
+\hypertarget{cleaning}{%
+\subsubsection{Cleaning}\label{cleaning}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.4773}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.5227}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Problem in the raw JSON
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Fix
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Nine parallel arrays per file instead of
+rows &
+\texttt{LATERAL\ VIEW\ inline(arrays\_\allowbreak{}zip(.\allowbreak{}.\allowbreak{}.\allowbreak{}))}
+→ one row per city-hour \\
+Times are strings
+(\texttt{2015-06-20T14:00}) &
+\texttt{to\_\allowbreak{}timestamp}, plus
+\texttt{obs\_\allowbreak{}date} /
+\texttt{obs\_\allowbreak{}hour} \\
+Humidity arrives as integers, others as
+decimals & schema hints force
+\texttt{DOUBLE} for every measure \\
+Recent hours are \texttt{null} (not yet
+published) & expectation
+\texttt{value\_\allowbreak{}published} drops them;
+next run fills them \\
+Overlapping incremental windows \& ERA5T
+revisions → duplicates & \textbf{AUTO
+CDC} keyed on
+\texttt{(city\_\allowbreak{}id,\ observed\_\allowbreak{}at)},
+sequenced by
+\texttt{(landed\_\allowbreak{}at,\ source\_\allowbreak{}file)} \\
+Wrong city from the geocoder (Hyderabad,
+India) & \texttt{countryCode=\allowbreak{}PK} at
+ingest; \texttt{dim\_\allowbreak{}city} keeps the
+newest response per city \\
+Impossible values & 5 expectations drop
+them; a quarantine table keeps them with
+the rule they broke \\
+\end{longtable}
+
+\hypertarget{expectations-data-quality-rules-inside-the-pipeline}{%
+\subsubsection{Expectations
+(data-quality rules inside the
+pipeline)}\label{expectations-data-quality-rules-inside-the-pipeline}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3029}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.5579}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.1392}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Table
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Rule
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Action
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+bronze.open\_meteo\_archive\_raw &
+\texttt{has\_\allowbreak{}hourly\_\allowbreak{}payload},
+\texttt{city\_\allowbreak{}from\_\allowbreak{}path} & warn \\
+silver.weather\_hourly\_validated &
+\texttt{value\_\allowbreak{}published},
+\texttt{timestamp\_\allowbreak{}parsed},
+\texttt{temperature\_\allowbreak{}plausible}
+(−40\ldots60 °C),
+\texttt{humidity\_\allowbreak{}plausible} (0\ldots100
+\%), \texttt{wet\_\allowbreak{}bulb\_\allowbreak{}le\_\allowbreak{}dry\_\allowbreak{}bulb} &
+drop row \\
+silver.weather\_hourly\_validated &
+\texttt{stull\_\allowbreak{}agrees\_\allowbreak{}with\_\allowbreak{}source} ( &
+Stull − API \\
+silver.dim\_city &
+\texttt{has\_\allowbreak{}coordinates} & fail
+update \\
+\end{longtable}
+
+\hypertarget{business-logic}{%
+\subsubsection{Business
+logic}\label{business-logic}}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Derived metrics:} Stull (2011)
+  wet-bulb from T and RH (an independent
+  cross-check), NOAA heat index
+  (Rothfusz regression with NWS
+  adjustments).
+\item
+  \textbf{Daily aggregation:}
+  Tmax/Tmin/mean, max wet-bulb, hours
+  with Tw ≥ 26/28/31 °C, hours ≥ 45 °C,
+  rain, wind.
+\item
+  \textbf{City-specific thresholds:}
+  95th percentile of daily Tmax over
+  2015--2024 ---
+  Quetta\textquotesingle s "very hot"
+  (35.9 °C) is not
+  Sibi\textquotesingle s (46.0 °C).
+\item
+  \textbf{Heatwave detection (window
+  functions):} gaps-and-islands ---
+  \texttt{date\_\allowbreak{}diff(obs\_\allowbreak{}date,\ \textquotesingle{}1970-01-01\textquotesingle{})\ −\ row\_\allowbreak{}number()\ OVER\ (PARTITION\ BY\ city\_\allowbreak{}id,\ is\_\allowbreak{}hot\_\allowbreak{}day\ ORDER\ BY\ obs\_\allowbreak{}date)}
+  is constant within a run of
+  consecutive hot days; runs of ≥ 3 days
+  become events with duration, peak and
+  \textbf{heat load} (Σ Tmax −
+  threshold).
+\item
+  \textbf{Stress levels} from daily max
+  wet-bulb: Normal \textless{} 26 ≤
+  Caution \textless{} 28 ≤ Danger
+  \textless{} 31 ≤ Extreme.
+\item
+  \textbf{Exposure:} hours with Tw ≥ 28
+  °C × city population → person-hours.
+\item
+  \textbf{Anomalies:} monthly mean Tmax
+  minus that
+  city-month\textquotesingle s
+  2015--2024 normal.
+\end{itemize}
+
+\hypertarget{platform-features-used}{%
+\subsubsection{Platform features
+used}\label{platform-features-used}}
+
+Auto Loader (\texttt{read\_\allowbreak{}files} in
+streaming tables) · streaming tables ·
+materialized views (incremental refresh
+where possible) · expectations · AUTO
+CDC (SCD 1) · Unity Catalog multi-schema
+publishing · pipeline configuration
+variables (\texttt{\$\{landing\_\allowbreak{}path\}})
+· serverless compute · Lakeflow Jobs
+(task graph, parameters, schedule) ·
+Declarative Automation Bundles.
+
+\hypertarget{automation}{%
+\subsubsection{Automation}\label{automation}}
+
+\texttt{heatshield\_\allowbreak{}daily\_\allowbreak{}refresh}
+(Lakeflow Job):
+\texttt{ingest\_\allowbreak{}open\_\allowbreak{}meteo\ →\ refresh\_\allowbreak{}lakehouse\ →\ validate\_\allowbreak{}outputs},
+\textbf{daily 07:30 PKT}, parameters
+\texttt{mode}, \texttt{start\_\allowbreak{}date},
+\texttt{lookback\_\allowbreak{}days},
+\texttt{max\_\allowbreak{}requests},
+\texttt{catalog},
+\texttt{max\_\allowbreak{}concurrent\_\allowbreak{}runs:\ 1}. The
+same job runs the backfill
+(\texttt{mode=\allowbreak{}backfill}).

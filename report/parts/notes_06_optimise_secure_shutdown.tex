@@ -1,0 +1,267 @@
+\hypertarget{phase-6--optimise-secure-cost-and-shut-down}{%
+\subsection{Phase 6 · Optimise, secure,
+cost and shut
+down}\label{phase-6--optimise-secure-cost-and-shut-down}}
+
+Numbers below come from
+\texttt{notebooks/\allowbreak{}04\_\allowbreak{}optimise\_\allowbreak{}and\_\allowbreak{}cost.\allowbreak{}py}
+(job \texttt{heatshield\_\allowbreak{}reports}).
+
+\hypertarget{performance-and-storage}{%
+\subsubsection{Performance and
+storage}\label{performance-and-storage}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2732}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.0793}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.5242}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.1233}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Object
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Files
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Size
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Rows
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Landing JSON (as received) & 192 & 93.5
+MB & --- \\
+Bronze as Delta & 1 & 13.2 MB
+(\textbf{7.1× smaller}) & 192 \\
+Silver as Delta & 1 & 25.7 MB
+(\textbf{3.6× smaller} than the raw
+JSON, with 4 extra columns) &
+1,670,864 \\
+Gold daily as Delta & 1 & 0.9 MB &
+69,632 \\
+\end{longtable}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{File format:} columnar
+  Delta/Parquet with compression is far
+  smaller than JSON and lets queries
+  read only the columns they need.
+\item
+  \textbf{Partitioning vs clustering:}
+  no Hive partitions --- at 1.7 M rows
+  that would create hundreds of tiny
+  files. A liquid-clustered copy
+  (\texttt{CLUSTER\ BY\ (city\_\allowbreak{}id,\ obs\_\allowbreak{}date)})
+  answered a one-city/one-month query in
+  0.67 s vs 0.70 s unclustered (≈ 5 \%).
+  The data fits in one file, so there is
+  little to skip; clustering pays off as
+  history grows, and can be added
+  without rewriting the pipeline.
+\item
+  \textbf{Compute size:} everything is
+  serverless; the SQL warehouse is the
+  Free Edition 2X-Small and stops itself
+  when idle. Full backfill: 12 min; a
+  daily incremental run touches only 16
+  new files.
+\item
+  \textbf{Incremental by design:} Auto
+  Loader reads only new files; AUTO CDC
+  merges only changed keys.
+\end{itemize}
+
+\hypertarget{security-review}{%
+\subsubsection{Security
+review}\label{security-review}}
+
+\begin{itemize}
+\tightlist
+\item
+  No API keys, passwords or tokens exist
+  in the project (Open-Meteo is keyless;
+  Databricks deployment happens inside
+  the workspace). Automated secret scan
+  of the repository: \textbf{23 files, 0
+  hits}.
+\item
+  Screenshots: e-mail address, workspace
+  URL and workspace ID are replaced or
+  not shown.
+\item
+  Least privilege plan for real users:
+  \texttt{USE\ CATALOG\ heatshield} +
+  \texttt{USE\ SCHEMA\ gold} +
+  \texttt{SELECT} on gold only.
+\item
+  Bundle warns that
+  \texttt{/\allowbreak{}Workspace/\allowbreak{}Shared/\allowbreak{}.\allowbreak{}bundle} is
+  writable by all workspace users.
+  Acceptable on a single-user Free
+  Edition workspace; in a team it would
+  move to a service
+  principal\textquotesingle s folder.
+\end{itemize}
+
+\hypertarget{cost-record}{%
+\subsubsection{Cost
+record}\label{cost-record}}
+
+Databricks Free Edition is billed at
+\textbf{\$0}; usage is still metered.
+\texttt{system.\allowbreak{}billing.\allowbreak{}usage} (last 30
+days, at 21:05 PKT on 5 Dec 2026 ---
+billing data lags by a few hours, so
+later job/pipeline usage was still
+arriving):
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.7585}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.2415}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Product
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+DBUs
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Interactive (notebooks) & 1.032 \\
+Default storage & 0.232 \\
+Predictive optimisation & 0.219 \\
+Genie & 0.098 \\
+Networking & 0.000 \\
+\end{longtable}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3038}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.2729}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4232}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Resource
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Cost
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Kept?
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Lakeflow pipeline
+\texttt{heatshield\_\allowbreak{}medallion} & \$0
+(serverless, Free Edition quota) & Kept
+--- runs only when the job triggers
+it \\
+Job \texttt{heatshield\_\allowbreak{}daily\_\allowbreak{}refresh}
+& \$0 & Kept with its schedule
+\textbf{until the presentation}, then
+paused
+(\texttt{pause\_\allowbreak{}status:\ PAUSED}) \\
+Jobs \texttt{heatshield\_\allowbreak{}reports},
+\texttt{heatshield\_\allowbreak{}live\_\allowbreak{}demo} & \$0 &
+Kept, unscheduled (run on demand) \\
+SQL warehouse (Serverless Starter,
+2X-Small) & \$0 & Auto-stops when
+idle \\
+Storage (\textasciitilde150 MB incl.
+Delta copies) & \$0 & Kept \\
+Benchmark tables (\texttt{ops.\allowbreak{}perf\_\allowbreak{}*},
+\texttt{ops.\allowbreak{}tmp\_\allowbreak{}size\_\allowbreak{}*}) & --- &
+\textbf{Dropped} automatically \\
+Open-Meteo API & \$0 (non-commercial,
+\textless{} 10 000 calls/day) & --- \\
+\end{longtable}
+
+\hypertarget{what-went-wrong-and-how-it-was-fixed}{%
+\subsubsection{What went wrong and how
+it was
+fixed}\label{what-went-wrong-and-how-it-was-fixed}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.0552}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4724}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4724}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+\#
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Problem
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Fix
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+1 & Open-Meteo\textquotesingle s default
+\texttt{best\_\allowbreak{}match} switches to a 9 km
+model from 2017 → a break in the time
+series & Pinned \texttt{models=\allowbreak{}era5} \\
+2 & ERA5-Land (finer grid) has no wind,
+radiation or apparent temperature in
+this API & Used ERA5 (0.25°); resolution
+is a stated limitation \\
+3 & Free API quota is per IP and the
+test machine\textquotesingle s shared IP
+hit "Daily API request limit exceeded"
+after five calls & Ingest detects the
+429 reason, logs it, stops cleanly and
+resumes next run \\
+4 & Auto Loader inferred humidity as
+BIGINT (API sends integers) &
+\texttt{schemaHints} force DOUBLE for
+every measure \\
+5 & Geocoder returned Hyderabad (India)
+and Sibiu (Romania) &
+\texttt{countryCode=\allowbreak{}PK} \\
+6 & Half-written files could be read by
+Auto Loader & Write
+\texttt{\_\allowbreak{}inprogress\_\allowbreak{}*}, then rename \\
+7 & Bundle warning: \texttt{development}
+pipeline property deprecated &
+Removed \\
+8 & Opening a notebook inside the Git
+folder added an environment header →
+merge conflict on the next pull &
+Discarded local changes; code is only
+edited in Git and run from the deployed
+bundle via jobs \\
+9 & An interactive serverless notebook
+waited indefinitely for compute & Ran
+the notebooks as tasks of a
+\texttt{heatshield\_\allowbreak{}reports} job
+instead \\
+10 & \texttt{DESCRIBE\ DETAIL} /
+\texttt{VERSION\ AS\ OF} are not allowed
+on pipeline-managed tables & Sizes
+measured on temporary Delta copies; time
+travel shown on
+\texttt{ops.\allowbreak{}ingest\_\allowbreak{}log} \\
+11 & \texttt{ORDER\ BY\ MIN(col)} after
+a window function failed
+(\texttt{UNRESOLVED\_\allowbreak{}COLUMN}) & Group
+and order by the rank column \\
+12 & Dashboard table rendered "no fields
+selected"; 70 K-point line chart was
+truncated & Full column spec; aggregated
+the line chart to monthly peaks \\
+13 & A double click queued a duplicate
+run & Cancelled it;
+\texttt{max\_\allowbreak{}concurrent\_\allowbreak{}runs:\ 1}
+prevents overlap \\
+\end{longtable}

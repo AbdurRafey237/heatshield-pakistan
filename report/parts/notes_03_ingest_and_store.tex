@@ -1,0 +1,138 @@
+\hypertarget{phase-3--ingest-and-store}{%
+\subsection{Phase 3 · Ingest and
+store}\label{phase-3--ingest-and-store}}
+
+\hypertarget{what-happens}{%
+\subsubsection{What
+happens}\label{what-happens}}
+
+\texttt{notebooks/\allowbreak{}01\_\allowbreak{}ingest\_\allowbreak{}open\_\allowbreak{}meteo.\allowbreak{}py}
+(task 1 of the job) calls the Open-Meteo
+APIs and writes every response,
+byte-for-byte, into the Unity Catalog
+volume \texttt{heatshield.\allowbreak{}landing.\allowbreak{}raw}:
+
+\begin{Verbatim}[breaklines,fontsize=\footnotesize,frame=lines,framesep=4pt,rulecolor=\color{rule}]
+/Volumes/heatshield/landing/raw/open_meteo/
+├── archive/city=<id>/year=<yyyy>/<id>_<yyyy>_<run_ts>.json          ← backfill, 1 file per city-year
+├── archive/city=<id>/year=<yyyy>/<id>_<start>_<end>_<run_ts>.json   ← incremental, last 14 days
+├── geocoding/city=<id>/<id>_<run_ts>.json
+└── reference/cities_<run_ts>.csv                                     ← copy of config/cities.csv
+\end{Verbatim}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Untouched raw copy:} files are
+  never edited or deleted; a new run
+  writes new files. Re-processing from
+  scratch is always possible
+  (\texttt{full\ refresh} of the
+  pipeline).
+\item
+  \textbf{Atomic landing:} written as
+  \texttt{\_\allowbreak{}inprogress\_\allowbreak{}*} then renamed
+  --- Spark ignores names starting with
+  \texttt{\_\allowbreak{}}.
+\item
+  \textbf{Audit trail:} every request is
+  a row in \texttt{ops.\allowbreak{}ingest\_\allowbreak{}log} (URL
+  range, HTTP status, bytes, SHA-256,
+  path).
+\item
+  \textbf{Polite and resumable:} 0.5 s
+  between calls; HTTP 429/5xx back off;
+  the free daily quota is detected and
+  the run stops cleanly, the next run
+  skips city-years already landed.
+\item
+  \textbf{Pinned model:}
+  \texttt{models=\allowbreak{}era5} keeps one
+  consistent 0.25° dataset for every
+  year.
+\end{itemize}
+
+\hypertarget{layers}{%
+\subsubsection{Layers}\label{layers}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.0906}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.5475}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3619}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Layer
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Object
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Grain
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+raw & \texttt{landing.\allowbreak{}raw} volume
+(JSON/CSV) & 1 file per API response \\
+bronze &
+\texttt{bronze.\allowbreak{}open\_\allowbreak{}meteo\_\allowbreak{}archive\_\allowbreak{}raw},
+\texttt{bronze.\allowbreak{}open\_\allowbreak{}meteo\_\allowbreak{}geocoding\_\allowbreak{}raw}
+& 1 row per file \\
+silver & \texttt{silver.\allowbreak{}weather\_\allowbreak{}hourly}
+(+ \texttt{\_\allowbreak{}validated},
+\texttt{\_\allowbreak{}quarantine}),
+\texttt{silver.\allowbreak{}dim\_\allowbreak{}city} & 1 row per
+city-hour / city \\
+gold & \texttt{gold.\allowbreak{}*} materialized
+views & city-day, event, city-year,
+city-month \\
+\end{longtable}
+
+\hypertarget{confirmation-after-loading-first-backfill-5-dec-2026}{%
+\subsubsection{Confirmation after
+loading (first backfill, 5 Dec
+2026)}\label{confirmation-after-loading-first-backfill-5-dec-2026}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.4073}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.5927}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Check
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Result
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Files landed (archive) & \textbf{192}
+(16 cities × 12 years, 2015 → 2026),
+\textbf{93.5 MB} JSON \\
+Rows in
+\texttt{bronze.\allowbreak{}open\_\allowbreak{}meteo\_\allowbreak{}archive\_\allowbreak{}raw}
+& \textbf{192} --- one per file, nothing
+missing \\
+Rows in \texttt{silver.\allowbreak{}weather\_\allowbreak{}hourly}
+& \textbf{1,670,864} city-hours,
+2015-01-01 00:00 → 2026-11-30 04:00
+PKT \\
+Hours per city per day & exactly 24 for
+every complete day (69,632 city-days) \\
+Rows dropped as "not yet published" &
+\textasciitilde1.8 K
+(ERA5\textquotesingle s
+\textasciitilde5-day publication lag) \\
+Rows quarantined & 0 \\
+\end{longtable}
+
+Sample values, Karachi, 20 June 2015
+(peak of the deadly heatwave): daily
+Tmax \textbf{42.3 °C}, mean RH 61.5 \%,
+max wet-bulb 29.1 °C, max heat index
+48.5 °C --- consistent with the
+documented 44.8 °C station reading given
+ERA5\textquotesingle s 25 km grid
+smoothing.

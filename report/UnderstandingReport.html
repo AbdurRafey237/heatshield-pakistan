@@ -1,0 +1,133 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>PADS Project: Understanding Report</title>
+<style>
+@page { size: A4; margin: 12mm 14mm 11mm 14mm; }
+body { font-family: 'Liberation Sans', Arial, sans-serif; font-size: 9.3pt; line-height: 1.28; color: #1d1d1f; margin: 0; }
+h1 { font-size: 17pt; margin: 0 0 2pt 0; }
+.sub { font-size: 10.5pt; margin: 0 0 4pt 0; }
+.meta { font-size: 8.8pt; color: #333; margin: 0; }
+.meta a { color: #0b4f9c; text-decoration: none; }
+hr { border: 0; border-top: 1px solid #999; margin: 6pt 0 4pt 0; }
+h2 { font-size: 11pt; margin: 5pt 0 2pt 0; border-bottom: 1px solid #ccc; padding-bottom: 1pt; }
+h3 { font-size: 9.8pt; margin: 4pt 0 1pt 0; }
+ul, ol { margin: 1pt 0 2pt 0; padding-left: 15pt; }
+li { margin: 0 0 1pt 0; }
+b { font-weight: 700; }
+.small { font-size: 8.6pt; color: #444; }
+</style></head><body>
+<h1>PADS Project: Understanding Report</h1>
+<p class="sub">Abdur Rafey (481971) · Nameer Ahmed (454029)</p>
+<p class="meta"><b>Project:</b> HeatShield Pakistan · <b>Platform:</b> Databricks Free Edition · <b>Date:</b> December 2026</p>
+<p class="meta"><b>Code, docs, slides and supplementary report:</b> <a href="https://github.com/AbdurRafey237/heatshield-pakistan">github.com/AbdurRafey237/heatshield-pakistan</a></p>
+<p class="meta"><b>Dataset:</b> Open-Meteo Historical Weather API — <a href="https://open-meteo.com/en/docs/historical-weather-api">open-meteo.com/en/docs/historical-weather-api</a> · ERA5 hourly reanalysis — <a href="https://doi.org/10.24381/cds.adbb2d47">doi.org/10.24381/cds.adbb2d47</a> (CC BY 4.0)</p>
+<hr>
+
+<h2>1. Introduction</h2>
+<ul>
+<li><b>Platform:</b> Databricks, used end to end on the free, serverless Free Edition.</li>
+<li><b>Scenario:</b> a heat-health desk needs, each morning, a trustworthy picture of how dangerous the heat was in 16 Pakistani cities, and whether a heatwave is under way.</li>
+<li><b>Why wet-bulb temperature:</b> it combines heat and humidity, which together decide whether sweating can still cool the body; air temperature alone hides this risk.</li>
+<li><b>Aim:</b> turn raw hourly ERA5 weather (2015 onwards) into validated daily heat-stress metrics and heatwave events, automatically, and serve them to people who do not write SQL.</li>
+</ul>
+
+<h2>2. Understanding the platform</h2>
+<h3>What Databricks does</h3>
+<ul>
+<li>It is a <b>lakehouse</b>: data is kept once, as open Delta/Parquet files in object storage, with warehouse behaviour (transactions, schemas, governance, fast SQL) added on top.</li>
+<li>One Spark engine runs batch and streaming in SQL or Python, so engineering, analytics and BI share the same tables instead of copying data between systems.</li>
+</ul>
+<h3>Main components and the role each played for us</h3>
+<ol>
+<li><b>Unity Catalog</b> — the namespace and security layer (catalog.schema.table, volumes, grants, lineage).</li>
+<li><b>Delta Lake</b> — the table format: ACID writes, schema enforcement and version history on top of Parquet.</li>
+<li><b>Serverless compute</b> — Spark and SQL with no clusters to size or remember to stop.</li>
+<li><b>Auto Loader</b> — discovers new files and remembers what it has already loaded (checkpointed state).</li>
+<li><b>Lakeflow Declarative Pipelines</b> — we declare what each table should contain; the engine builds the dependency graph, decides what to refresh incrementally, and enforces quality rules (expectations) and CDC.</li>
+<li><b>Lakeflow Jobs</b> — orchestration: ordered tasks, parameters, schedules and run history.</li>
+<li><b>Databricks SQL, AI/BI dashboards, Genie</b> — the serving layer for analysts and non-technical users.</li>
+<li><b>Git folders and Declarative Automation Bundles</b> — infrastructure as code, deployed from GitHub.</li>
+</ol>
+<h3>Where it fits in a data architecture</h3>
+<ul>
+<li>It covers the <b>store, process and serve</b> layers; sources (APIs, databases, Kafka) and consumers (BI users, ML, other agencies) sit at the edges.</li>
+</ul>
+<h3>Why it is justified over its competitors for this project</h3>
+<ul>
+<li><b>Our hardest work is engineering, not querying:</b> reshaping nested JSON arrays into 1.7 M rows, incremental loading and window analytics. Spark-native tools fit this better than a SQL-first warehouse.</li>
+<li><b>Snowflake:</b> a strong SQL warehouse, but Python and pipelines are add-ons, BI is external, and the trial expires.</li>
+<li><b>AWS S3 + Glue + Athena (+ QuickSight):</b> the same open-lake idea assembled from four services with separate IAM, billing and schemas; no built-in data-quality rules or CDC flow; a card is required.</li>
+<li><b>Kafka / Confluent:</b> a transport, not a store or analytics engine; our source updates once a day, so a streaming backbone adds cost with no benefit.</li>
+<li><b>Microsoft Fabric:</b> the closest rival (one workspace, Spark), but capacity-licensed and time-limited on trial.</li>
+<li><b>Databricks:</b> every stage in one governed workspace, open Delta format (no lock-in), built-in quality and CDC, and a $0 tier that never expires — so the system still runs on demonstration day.</li>
+<li><b>Trade-offs accepted:</b> serverless only, daily quotas, one active pipeline per type, restricted internet, non-commercial licence.</li>
+</ul>
+
+<h2>3. Design and implementation</h2>
+<h3>Architecture</h3>
+<ul>
+<li><b>Flow:</b> Open-Meteo API (JSON) → ingest notebook → raw landing volume (JSON) → bronze (Delta) → silver (Delta) → gold (Delta materialized views) → SQL warehouse → dashboard and Genie.</li>
+<li><b>Control:</b> one daily Lakeflow Job runs ingest, pipeline and validation in order; one bundle deploys all of it.</li>
+</ul>
+<h3>Why each service and design choice</h3>
+<ol>
+<li><b>Raw files in a volume before any table:</b> an untouched, replayable copy; a parsing bug can be fixed and the lake rebuilt without calling the API again.</li>
+<li><b>Auto Loader for bronze:</b> only new files are read, with no hand-kept list of what has been loaded.</li>
+<li><b>A declarative pipeline instead of chained notebooks:</b> order, retries and incremental refresh are the engine’s job; quality rules sit next to the table they protect.</li>
+<li><b>Expectations plus a quarantine table:</b> bad rows are blocked and kept for inspection, rather than silently lost or failing the whole run.</li>
+<li><b>AUTO CDC (SCD type 1) for silver:</b> makes loading idempotent — overlapping downloads and revised ERA5 values cannot create duplicates.</li>
+<li><b>Materialized views for gold:</b> gold is always derived from silver, and the engine chooses incremental or full recompute.</li>
+<li><b>City-relative thresholds and gaps-and-islands SQL:</b> a fair heatwave definition for both Quetta and Sibi, in plain window functions with no custom code.</li>
+<li><b>Daily batch, not streaming:</b> ERA5 is published once a day with a ~5-day lag, so streaming would cost more and add nothing.</li>
+<li><b>Validation as the last job task:</b> a failed check turns the run red, so nobody trusts unchecked data.</li>
+<li><b>Bundle and Git folder:</b> the system is reproducible from the repository, reviewable in Git, and deployed without creating any access token.</li>
+</ol>
+<h3>How data moves from source to output</h3>
+<ol>
+<li>192 API responses (93.5 MB of JSON, one per city per year) land unchanged; every call is logged with a SHA-256 hash.</li>
+<li>Bronze stores one row per file; silver explodes them into 1,670,864 typed city-hours after the quality rules and CDC.</li>
+<li>Gold aggregates to 69,632 city-days, per-city thresholds, 514 heatwave events, yearly and monthly summaries.</li>
+<li>The SQL warehouse serves gold to the dashboard and to Genie; each morning only the newest files flow through.</li>
+</ol>
+
+<h2>4. Validation, cost and security</h2>
+<h3>How we checked the results</h3>
+<ul>
+<li><b>Three layers:</b> row-level rules inside the pipeline; a 14-check gate after every run (results stored in a table); independent evidence from outside the pipeline.</li>
+<li><b>Internal consistency:</b> file and row reconciliation, no duplicate keys, no nulls, wet-bulb never above air temperature, and gold re-computed from silver with zero mismatches.</li>
+<li><b>Independent recomputation:</b> our own Stull wet-bulb matches the source to 0.053 °C on average, which also proves the arrays were aligned correctly.</li>
+<li><b>Against history:</b> the 2015 Karachi and 2024 Sindh heatwaves are detected; the hottest value in our data (53.5 °C, Turbat) is within 0.2 °C of the WMO-verified record.</li>
+<li><b>Against failure:</b> a deliberately corrupted file was fully quarantined while the gate stayed green; Genie’s answer matched hand-written SQL.</li>
+</ul>
+<h3>What it cost</h3>
+<ul>
+<li>$0: Free Edition plus a free, keyless API (208 calls); the billing system table showed about 1.6 DBU (it posts with a delay).</li>
+<li>Kept low by design: serverless auto-stop, incremental refresh, Delta storage 3.6× smaller than the JSON, test tables dropped.</li>
+</ul>
+<h3>How we protected access</h3>
+<ul>
+<li>All objects live in one Unity Catalog catalog with a single owner; consumers would receive <b>SELECT on gold only</b>, never the raw layer.</li>
+<li>No secrets exist: the API is keyless and deployment happens inside the workspace; a scan of the repository found none.</li>
+<li>Workspace URL, IDs and e-mail are redacted in all screenshots; in production, jobs would run as a service principal.</li>
+</ul>
+
+<h2>5. Reflection</h2>
+<h3>Problems and how we solved them</h3>
+<ol>
+<li>The free API quota is per IP and a shared IP ran out → ingestion reads the error reason, stops cleanly and resumes.</li>
+<li>The API’s default model changes in 2017 → we pinned ERA5 for one consistent series.</li>
+<li>Schema inference typed humidity as an integer → explicit schema hints.</li>
+<li>Ambiguous city names (India, Romania) → geocoding restricted to Pakistan.</li>
+<li>Opening notebooks in the Git folder edited them and caused a merge conflict → code is now changed only in Git and run from the bundle.</li>
+<li>Some admin commands are refused on pipeline-managed tables → measured on temporary copies instead.</li>
+</ol>
+<h3>Limits of the project</h3>
+<ul>
+<li>ERA5’s ~25 km grid smooths local extremes: stations near Jacobabad have briefly hit 35 °C wet-bulb, our grid cell peaks at 33.7 °C.</li>
+<li>Eleven years are too short to measure a warming trend (R² &lt; 0.2 for every city); the 26/28 °C bands are operational choices.</li>
+<li>Single-user workspace: access control was designed, not tested with real roles; Genie answers still need human review.</li>
+</ul>
+<h3>What we would improve</h3>
+<ul>
+<li>A 1991–2020 baseline and station data; the 7-day forecast for early warning with alerts; a service principal, dev/prod targets and CI; all districts; Delta Sharing with agencies.</li>
+</ul>
+</body></html>

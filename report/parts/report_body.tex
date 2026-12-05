@@ -1,0 +1,240 @@
+% Technical report body (Part I)
+\section*{Executive summary}
+\addcontentsline{toc}{section}{Executive summary}
+Heat that kills is not only hot but humid. Wet-bulb temperature ($T_w$) captures both, and Pakistan contains some of the few places on Earth where $T_w$ has approached the limits of human tolerance. This report presents \emph{HeatShield Pakistan}, an end-to-end data platform built on Databricks Free Edition that ingests hourly ERA5 reanalysis weather for 16 Pakistani cities, stores it untouched in a Unity Catalog volume, and refines it through a medallion pipeline written as a Lakeflow Spark Declarative Pipeline. The design uses Auto Loader for incremental ingestion, pipeline expectations and a quarantine table for data quality, an AUTO~CDC flow to absorb late revisions, and window-function SQL to detect heatwaves against each city's own climate. A Lakeflow Job runs the pipeline daily, ends with a 14-check data-quality gate, and the whole system is deployed from Git as a Declarative Automation Bundle. The first run from an empty catalog processed 1.67~million city-hours (2015--2026) in 12~minutes at zero cost; all 14 checks passed, the deadly June~2015 Karachi heatwave and the May~2024 Sindh heatwave were detected automatically, and an injected faulty file was fully quarantined. Results are served through an AI/BI dashboard and a natural-language Genie agent.
+
+\noindent\textbf{Keywords:} lakehouse, Databricks, Delta Lake, data pipelines, data quality, wet-bulb temperature, heatwaves, Pakistan.
+
+\section{Introduction}
+Human bodies shed heat by sweating, and sweat only cools if it can evaporate. The wet-bulb temperature ($T_w$) measures how well evaporation can work: at $T_w=35$\dC{} even a resting, well-watered person cannot lose heat, which made 35\dC{} the widely quoted survivability limit~\cite{sherwood2010}. Laboratory work has since shown that young, healthy adults lose thermal balance at a $T_w$ near 31\dC{} in humid conditions~\cite{vecellio2022}. Weather stations in Jacobabad have already recorded brief readings at or above 35\dC{}~\cite{raymond2020}, and in June~2015 a heatwave in Karachi killed more than a thousand people~\cite{ghumman2016,salim2015}.
+
+The project brief asked for one modern data platform, used end to end, to solve a problem that can be stated in one sentence. HeatShield's sentence is: \emph{every day, measure how close each major Pakistani city came to the limit of what the human body can tolerate, and flag heatwaves automatically}. The contributions are:
+\begin{itemize}
+\item a reproducible lakehouse on Databricks Free Edition covering ingest, store, process and serve, deployed entirely from Git;
+\item a quality design combining in-pipeline expectations, a quarantine table, idempotent CDC and a post-run gate of 14 checks that includes ``does the system detect real, documented heatwaves?'';
+\item a city-relative heatwave definition implemented as a gaps-and-islands window query;
+\item an honest evaluation of performance, cost and the limitations of reanalysis data.
+\end{itemize}
+
+%=====================================================================
+\section{The Platform: Databricks}
+Databricks implements the \emph{lakehouse} pattern: data is stored once, in open columnar formats on object storage, and warehouse features---ACID transactions, schema enforcement, governance and fast SQL---are layered on top~\cite{zaharia2021}. Delta Lake supplies the transactional table format~\cite{armbrust2020}. Table~\ref{tab:components} lists the components HeatShield uses.
+
+\begin{table}[!htbp]
+\caption{Databricks components used and their role}
+\label{tab:components}
+\centering\footnotesize
+\begin{tabular}{@{}p{3.8cm}p{11.2cm}@{}}
+\toprule
+\textbf{Component} & \textbf{Role in HeatShield} \\ \midrule
+Unity Catalog & Catalog \texttt{heatshield}; schemas \texttt{landing}, \texttt{bronze}, \texttt{silver}, \texttt{gold}, \texttt{ops}; a volume for raw files \\
+Serverless compute & All notebooks, jobs, the pipeline and SQL \\
+Auto Loader & Incremental discovery of new JSON files \\
+Lakeflow Declarative Pipelines & Streaming tables, materialized views, expectations, AUTO~CDC \\
+Lakeflow Jobs & Daily task graph with parameters and a schedule \\
+SQL warehouse, AI/BI, Genie & Dashboard and natural-language Q\&A \\
+Git folders, bundles & Code from GitHub; job, pipeline and dashboard deployed as code \\ \bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Why Databricks.} The workload mixes nested-JSON ingestion, heavy array-to-row reshaping, window analytics over millions of rows and BI. Snowflake is SQL-warehouse-first; an AWS build (S3, Glue, Athena) assembles the same idea from separate services; Kafka moves events but does not store analytical tables; Microsoft Fabric is closest in spirit but tied to Microsoft licensing. Databricks offers all four stages in one workspace on open formats, and its Free Edition does not expire before the demonstration.
+
+\textbf{Free Edition constraints.} Compute is serverless only, with one 2X-Small SQL warehouse, one active pipeline per type, at most five concurrent job tasks, and outbound internet restricted to trusted domains~\cite{dbxlimits}. A probe notebook confirmed on day one that the weather API, GitHub and PyPI were reachable. The official ETL quick start~\cite{dbxetl} was used to learn the interface: notebooks, Auto Loader into Delta, and the \emph{Schedule} button that turns a notebook into a job.
+
+%=====================================================================
+\section{Data}
+\textbf{Source.} Hourly ERA5 reanalysis~\cite{hersbach2020} served by the Open-Meteo Historical Weather API~\cite{openmeteo} (CC~BY~4.0, keyless). Eight variables are requested: 2\,m temperature, relative humidity, dew point, apparent temperature, wet-bulb temperature, 10\,m wind, shortwave radiation and precipitation. The model is pinned to \texttt{era5}; the API's default would splice in a 9\,km model from 2017 onwards and break the time series.
+
+\textbf{Cities.} Sixteen cities chosen to span Pakistan's heat regimes: the Sindh plains (Jacobabad, Sukkur, Larkana, Nawabshah, Hyderabad), the coast (Karachi, Gwadar), Balochistan (Turbat, Sibi, Quetta), the Punjab plains (Multan, Bahawalpur, Lahore) and the north (Islamabad, Peshawar, Dera~Ismail~Khan). Coordinates and population come from the Open-Meteo geocoder (GeoNames).
+
+\textbf{Coverage.} 1~January~2015 to the latest published hour: 1,670,864 city-hours (69,632 city-days), 93.5\,MB of JSON in 192 files.
+
+\textbf{Derived metrics.} An independent wet-bulb estimate from Stull's empirical fit~\cite{stull2011}
+\begin{align}
+T_w &= T\arctan\!\big(0.151977\sqrt{RH+8.313659}\big) \nonumber\\
+&\quad + \arctan(T+RH) - \arctan(RH-1.676331) \nonumber\\
+&\quad + 0.00391838\,RH^{3/2}\arctan(0.023101\,RH) - 4.686035,
+\end{align}
+and the NOAA heat index (Rothfusz regression with National Weather Service adjustments)~\cite{rothfusz1990}.
+
+%=====================================================================
+\section{Architecture}
+Fig.~\ref{fig:arch} shows the five layers. Data flows as JSON (landing) $\rightarrow$ Delta, one row per file (bronze) $\rightarrow$ Delta, one row per city-hour (silver) $\rightarrow$ Delta materialized views (gold). The schedule is batch: once a day at 07:30~PKT, since ERA5 is published with a delay of about five days; a backfill uses the same job with \texttt{mode=\allowbreak{}backfill}.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/architecture.pdf}
+\caption{HeatShield architecture on Databricks Free Edition.}
+\label{fig:arch}
+\end{figure}
+
+\textbf{Security.} The project has no secrets: Open-Meteo needs no key and deployment happens inside the workspace from a Git folder, so no personal access token was ever created. Readers would receive \texttt{USE CATALOG} and \texttt{SELECT} on \texttt{gold} only. Screenshots redact the e-mail address, workspace URL and workspace ID.
+
+\textbf{Naming.} \texttt{snake\_\allowbreak{}case}; the schema is the layer; tables are \texttt{<subject>\_\allowbreak{}<grain>} (e.g.\ \texttt{weather\_\allowbreak{}hourly}, \texttt{city\_\allowbreak{}daily\_\allowbreak{}heat}); columns carry their unit (\texttt{temperature\_\allowbreak{}c}, \texttt{wind\_\allowbreak{}speed\_\allowbreak{}kmh}); landing files follow \texttt{city=\allowbreak{}<id>/\allowbreak{}}\allowbreak\texttt{year=\allowbreak{}<yyyy>/\allowbreak{}}\allowbreak\texttt{<id>\_\allowbreak{}<range>\_\allowbreak{}<stamp>.\allowbreak{}json}.
+
+%=====================================================================
+\section{Implementation}
+\subsection{Ingestion}
+A Python notebook calls the API once per city per calendar year (backfill) or for the last 14 days (incremental) and writes each response byte-for-byte to the volume. Files are written under a temporary \texttt{\_\allowbreak{}inprogress\_\allowbreak{}} name and then renamed, because Spark ignores names that start with an underscore and so never reads half a file. Every request is logged in \texttt{ops.\allowbreak{}ingest\_\allowbreak{}log} with its byte count and SHA-256. The notebook backs off on HTTP 5xx, sleeps on the per-minute limit, and on the hourly or daily quota stops cleanly so that the next run resumes; complete city-years are skipped.
+
+\subsection{Bronze}
+A streaming table reads the landing folder with \texttt{read\_\allowbreak{}files}, so Auto Loader processes only new files. Schema hints force every measure array to \texttt{DOUBLE}: humidity arrives as integers, and an inferred \texttt{BIGINT} would break on the first decimal.
+
+\subsection{Silver}
+Nine parallel arrays per file become rows with \texttt{LATERAL VIEW inline(arrays\_\allowbreak{}zip(\ldots))}. Rows then pass through expectations (Listing~\ref{lst:silver}); failures are dropped from \texttt{weather\_\allowbreak{}hourly\_\allowbreak{}validated} and copied to \texttt{weather\_\allowbreak{}hourly\_\allowbreak{}quarantine} with the name of the rule they broke. Overlapping incremental windows and preliminary-to-final ERA5 revisions are absorbed by an AUTO~CDC flow, so the newest landing wins for each city-hour.
+
+\begin{lstlisting}[language=SQL,caption={Expectations and the AUTO CDC flow (abridged)},label={lst:silver},captionpos=b]
+CREATE OR REFRESH STREAMING TABLE silver.weather_hourly_validated (
+  CONSTRAINT temperature_plausible EXPECT (temperature_c BETWEEN -40 AND 60) ON VIOLATION DROP ROW,
+  CONSTRAINT humidity_plausible EXPECT (relative_humidity_pct BETWEEN 0 AND 100) ON VIOLATION DROP ROW,
+  CONSTRAINT wet_bulb_le_dry_bulb EXPECT (wet_bulb_c <= temperature_c + 0.5) ON VIOLATION DROP ROW,
+  CONSTRAINT stull_agrees_with_source EXPECT (abs(wet_bulb_stull_c - wet_bulb_c) <= 2.0))
+AS SELECT * FROM STREAM(weather_hourly_exploded_v);
+
+CREATE FLOW weather_hourly_upsert AS AUTO CDC INTO silver.weather_hourly
+FROM STREAM(silver.weather_hourly_validated)
+KEYS (city_id, observed_at)
+SEQUENCE BY STRUCT(landed_at, source_file) STORED AS SCD TYPE 1;
+\end{lstlisting}
+
+\subsection{Gold}
+Materialized views aggregate silver to city-days (maximum and minimum temperature, maximum $T_w$, hours with $T_w\geq26/28/31$\dC{}, and so on). A day is \emph{hot} when its maximum temperature reaches the city's own 95th percentile over 2015--2024; Quetta's threshold (35.9\dC) is not Sibi's (46.0\dC). A \emph{heatwave} is three or more consecutive hot days, found with the gaps-and-islands technique (Listing~\ref{lst:gaps}). Each event records its duration, peak and \emph{heat load} $\sum(T_{max}-\text{threshold})$. Daily stress levels follow the maximum $T_w$: Normal $<26\leq$ Caution $<28\leq$ Danger $<31\leq$ Extreme. Further views give yearly summaries, population exposure (hours with $T_w\geq28$\dC{} multiplied by population) and monthly anomalies.
+
+\begin{lstlisting}[language=SQL,caption={Consecutive hot days share one run key},label={lst:gaps},captionpos=b]
+CASE WHEN is_hot_day THEN date_diff(obs_date, DATE'1970-01-01')
+  - row_number() OVER (PARTITION BY city_id, is_hot_day ORDER BY obs_date)
+END AS run_key   -- run_length = COUNT(*) OVER (PARTITION BY city_id, run_key)
+\end{lstlisting}
+
+\subsection{Orchestration and deployment}
+The job \texttt{heatshield\_\allowbreak{}daily\_\allowbreak{}refresh} runs \texttt{ingest} $\rightarrow$ \texttt{refresh\_\allowbreak{}lakehouse} (pipeline task) $\rightarrow$ \texttt{validate\_\allowbreak{}outputs} daily, with \texttt{max\_\allowbreak{}concurrent\_\allowbreak{}runs:~1}. Two further jobs run reporting and the live demonstration. The pipeline, the three jobs and the dashboard are defined in \texttt{databricks.\allowbreak{}yml} and deployed from the workspace's \emph{Deployments} panel after a Git pull (Fig.~A3--A4). An earlier attempt to drive notebooks interactively stalled, so all code runs from the deployed bundle as job tasks.
+
+\subsection{Serving}
+An AI/BI dashboard, itself generated as JSON by a script and deployed by the bundle, shows key figures, monthly peak $T_w$ for every city, heatwave days per year, a heat calendar, anomalies, the most severe events and population exposure (Fig.~A12--A13). A Genie agent with written instructions answers plain-English questions over seven gold and silver tables (Fig.~A14).
+
+%=====================================================================
+\section{Validation and Data Quality}
+\label{sec:validation}
+The last job task runs the 14 checks in Table~\ref{tab:dq}, appends them to \texttt{ops.\allowbreak{}dq\_\allowbreak{}results} and fails the run if any error-level check fails. All 14 passed on the first end-to-end run, which started from an empty catalog.
+
+\begin{table}[!htbp]
+\caption{Data-quality gate (first run, 5 Dec 2026)}
+\label{tab:dq}
+\centering\footnotesize
+\begin{tabular}{@{}p{12cm}r@{}}
+\toprule
+\textbf{Check} & \textbf{Observed} \\ \midrule
+Landed files missing from bronze & 0 \\
+Cities missing from gold & 0 \\
+Cities with gaps in the hourly series & 0 \\
+Duplicate city-hours (silver) / city-days (gold) & 0 / 0 \\
+Null keys or measures & 0 \\
+Wet-bulb above air temperature & 0 \\
+Quarantine rate & 0.0\,\% \\
+Mean $|T_w^{\text{Stull}}-T_w^{\text{source}}|$ (limit 0.3\dC) & 0.053\dC \\
+$\sum$ gold hours $-$ silver rows & 0 \\
+Gold daily maxima not reproducible from silver & 0 \\
+Karachi June 2015 heatwave detected & yes \\
+Jacobabad May 2024 heatwave detected & yes \\
+Days since newest observation (limit 10) & 5 \\ \bottomrule
+\end{tabular}
+\end{table}
+
+The Stull check does double duty. Besides checking the source's physics, a near-zero difference (99th percentile 0.17\dC) shows that the nine arrays were zipped in the right order; a one-position misalignment would produce errors of several degrees.
+
+Three further checks use independent evidence. (i) The hottest temperature in the dataset---Turbat, 53.5\dC, the peak of the 25~May--1~June~2017 event---is within 0.2\dC{} of the station record of 53.7\dC~$\pm$0.4 verified by the WMO for Turbat on 28~May~2017~\cite{wmo2019}. (ii) The detected Karachi event (18--23~June~2015) peaks on 20~June, the day the station recorded 44.8\dC~\cite{masters2015}. (iii) Asked ``which five heatwaves had the highest heat load?'', the Genie agent returned exactly the rows produced by the hand-written SQL.
+
+\textbf{Fault injection.} A demonstration job lands a file with six impossible readings (e.g.\ 99.9\dC, 140\,\% humidity, wet-bulb hotter than the air). On the next update the bronze table read only that one new file, all six rows were dropped with per-rule counts (Fig.~A17), all six appeared in quarantine tagged with their rule (Fig.~A15), and the gate still passed (Fig.~A16).
+
+%=====================================================================
+\section{Results}
+Table~\ref{tab:cities} and Fig.~\ref{fig:cities} summarise the cities. The Sindh plains dominate: Jacobabad accumulated 13,408 hours at $T_w\geq28$\dC{} and 220 hours at $\geq31$\dC{} between 2015 and 2026, and Sukkur reached the highest $T_w$ in the data, 34.1\dC. Quetta, at 1,683\,m, never reached the Danger level. Across all city-days, 19.2\,\% were at Danger and 0.4\,\% at Extreme.
+
+\begin{table}[!htbp]
+\caption{Per-city results, 1 Jan 2015 -- 30 Nov 2026 (ERA5)}
+\label{tab:cities}
+\centering\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{City} & \textbf{Hot-day} & \textbf{Rec.} & \textbf{Rec.} & \textbf{Hours} & \textbf{Heat-} \\
+ & \textbf{thr.\,\textdegree C} & \textbf{$T_{max}$} & \textbf{$T_w$} & \textbf{$T_w\!\geq\!28$} & \textbf{waves} \\ \midrule
+Sukkur & 43.4 & 48.2 & 34.1 & 11,439 & 31 \\
+Jacobabad & 44.0 & 48.9 & 33.7 & 13,408 & 30 \\
+Sibi & 46.0 & 50.9 & 33.0 & 11,646 & 31 \\
+Larkana & 44.3 & 49.5 & 32.7 & 12,852 & 29 \\
+D.\,I.\ Khan & 42.6 & 48.5 & 32.2 & 10,856 & 32 \\
+Multan & 42.9 & 47.6 & 32.0 & 9,594 & 35 \\
+Lahore & 41.7 & 47.3 & 31.6 & 6,709 & 31 \\
+Turbat & 43.9 & 53.5 & 31.0 & 3,648 & 27 \\
+Karachi & 37.4 & 44.3 & 30.8 & 6,142 & 27 \\
+Gwadar & 34.1 & 41.8 & 29.6 & 4,844 & 36 \\
+Quetta & 35.9 & 40.6 & 25.8 & 0 & 36 \\ \midrule
+\multicolumn{6}{@{}l}{\scriptsize Five of the 16 cities omitted for space; all in \texttt{gold.\allowbreak{}city\_\allowbreak{}yearly\_\allowbreak{}summary}.}\\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/cities.pdf}
+\caption{Hours of Danger-level humid heat per city and the highest $T_w$ reached (red: $\geq31$\dC).}
+\label{fig:cities}
+\end{figure}
+
+\textbf{2024 was the worst year in the record} (Fig.~\ref{fig:yearly}): 371 heatwave city-days, 15,477 hours at $T_w\geq28$\dC{} and 37~billion person-hours of exposure, with the highest May--July mean of the daily maximum (40.1\dC). On 28--29~May~2024, 14 of the 16 cities were in a heatwave at the same time. Multan's 21-day event (15~May--4~June) carries the largest heat load in the dataset (48.8\dC$\cdot$days), and Jacobabad's event peaked at 48.9\dC{} on 27~May with a maximum $T_w$ of 33.7\dC. Newspapers that week reported 53\dC{} in upper Sindh~\cite{dawn2024}.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/yearly.pdf}
+\caption{Heatwave city-days (bars) and hours at Danger-level $T_w$ (line), all cities.}
+\label{fig:yearly}
+\end{figure}
+
+\textbf{Karachi 2015} (Fig.~\ref{fig:karachi}) shows why humidity matters. Air temperature crossed the city's threshold for six days and the heat index peaked at 49.1\dC, while $T_w$ stayed between 28.0 and 29.4\dC{} for the whole fortnight: Danger level, never Extreme. Sustained humid heat below the Extreme band was enough for one of Pakistan's deadliest disasters, which supports alerting on duration as well as on peaks.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/karachi2015.pdf}
+\caption{Karachi, June 2015, as reconstructed by the pipeline.}
+\label{fig:karachi}
+\end{figure}
+
+\textbf{Trends.} The linear trend of each city's May--July mean maximum temperature over 2015--2025 is indistinguishable from noise ($R^2<0.2$ for all 16 cities). Eleven years are too short to separate warming from year-to-year variability, and the dashboard says so rather than claiming a trend.
+
+%=====================================================================
+\section{Performance, Cost and Security}
+\textbf{Storage.} Fig.~\ref{fig:storage} compares the raw JSON with the same data stored as Delta. Silver is 3.6$\times$ smaller than the raw files even though it adds four derived columns, and bronze is 7.1$\times$ smaller.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/storage.pdf}
+\caption{Raw JSON compared with Delta copies of each layer.}
+\label{fig:storage}
+\end{figure}
+
+\textbf{Layout.} Hive-style partitioning was rejected because, at 1.7~million rows, it would produce hundreds of tiny files. A liquid-clustered copy (\texttt{CLUSTER BY (city\_\allowbreak{}id, obs\_\allowbreak{}date)}) answered a one-city, one-month query in 0.67\,s against 0.70\,s unclustered: at about 25\,MB the table is a single file, so there is little to skip. Clustering is worth adding as history grows.
+
+\textbf{Incrementality.} On the demonstration update, bronze read one file, not 193; six gold views reported ``no change'' or refreshed incrementally. A full backfill takes 12~minutes; a daily run touches 16 new files.
+
+\textbf{Cost.} Free Edition is billed at \$0. Metered usage over the project, from \texttt{system.\allowbreak{}billing.\allowbreak{}usage}, came to about 1.03 DBU of interactive compute, 0.23 of storage, 0.22 of predictive optimisation and 0.10 of Genie; job and pipeline usage was still being posted when this was recorded. Benchmark tables were dropped. The daily schedule stays on until the presentation and is then paused. The warehouse stops itself when idle.
+
+\textbf{Security.} An automated scan of all 23 text files in the repository for token, key and password patterns found none.
+
+%=====================================================================
+\section{Lessons Learned}
+\begin{itemize}
+\item \textbf{Shared free quotas.} The test environment's shared IP exhausted Open-Meteo's daily quota after five calls. Ingestion was redesigned to detect the reason for an HTTP~429, stop cleanly and resume.
+\item \textbf{Inference is a liability.} Integer-looking humidity values would have been typed as \texttt{BIGINT}; explicit schema hints prevent a failure later.
+\item \textbf{Geocoders are global.} ``Hyderabad'' resolved to India and ``Sibi'' to Romania until a \texttt{countryCode=\allowbreak{}PK} filter was added.
+\item \textbf{Notebooks in Git folders change.} Opening a notebook interactively inside the Git folder made the workspace add an environment header, which caused a merge conflict on the next pull. Code is now edited only in Git and run from the deployed bundle.
+\item \textbf{Managed objects have rules.} \texttt{DESCRIBE DETAIL} and \texttt{VERSION AS OF} are not allowed on pipeline-managed tables, so sizes were measured on temporary copies and time travel was shown on a plain Delta table.
+\item \textbf{Dashboards as code need care.} A table widget needed its full column specification, and a 70,000-point line chart had to be aggregated to monthly peaks before it would render.
+\end{itemize}
+
+%=====================================================================
+\section{Limitations and Future Work}
+ERA5's 0.25\textdegree{} cells smooth local extremes: station $T_w$ in Jacobabad has reached 35\dC~\cite{raymond2020}, while the grid cell peaks at 33.7\dC. The thresholds should therefore be read relative to each other, not as station truth. The baseline is short (2015--2024), and the cut-offs at 26 and 28\dC{} are operational choices, not physiological constants. \texttt{observed\_\allowbreak{}at} stores PKT wall-clock time in a \texttt{TIMESTAMP} column; \texttt{TIMESTAMP\_\allowbreak{}NTZ} would be cleaner. Next steps: extend the history to 1991 for WMO-style normals, add the Open-Meteo forecast to issue early warnings with Databricks alerts, and blend in station data where it is available.
+
+%=====================================================================
+\section{Conclusion}
+HeatShield shows that one free, serverless platform can carry a real public-interest question from raw API responses to a validated, explainable answer. The parts that matter most are platform-native: Auto Loader and AUTO~CDC make every run incremental and idempotent, expectations and quarantine make failures visible instead of silent, a single bundle makes the system reproducible from Git, and a quality gate that checks against history (``did we see Karachi 2015?'') turns validation from a formality into evidence.

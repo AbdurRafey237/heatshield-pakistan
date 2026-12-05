@@ -1,0 +1,274 @@
+\hypertarget{phase-2--architecture}{%
+\subsection{Phase 2 ·
+Architecture}\label{phase-2--architecture}}
+
+\includegraphics[width=0.95\textwidth,keepaspectratio]{../docs/images/architecture.png}
+
+\hypertarget{business-question}{%
+\subsubsection{Business
+question}\label{business-question}}
+
+\begin{quote}
+\textbf{Every day, how close did each
+major Pakistani city come to the limit
+of what the human body can tolerate in
+heat --- and is a heatwave under way?}
+\end{quote}
+
+Air temperature alone misses the danger:
+humid heat stops sweat from evaporating.
+The \textbf{wet-bulb temperature (Tw)}
+combines heat and humidity. A Tw of 35
+°C is the theoretical survivability
+limit (Sherwood \& Huber, 2010);
+laboratory work with young, healthy
+adults found the real limit closer to
+\textbf{31 °C} in humid conditions
+(Vecellio et al., 2022). Jacobabad, one
+of our cities, is one of the few places
+on Earth where weather stations have
+recorded Tw ≥ 35 °C (Raymond et al.,
+2020).
+
+\hypertarget{layers-and-the-exact-feature-used-at-each}{%
+\subsubsection{Layers and the exact
+feature used at
+each}\label{layers-and-the-exact-feature-used-at-each}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.1583}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4209}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4209}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Layer
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Databricks feature / service
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Object(s)
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Source & Open-Meteo Historical Weather
+API (ERA5), Geocoding API; curated
+\texttt{config/\allowbreak{}cities.\allowbreak{}csv} & --- \\
+Ingestion & Python notebook task in a
+Lakeflow Job (serverless) &
+\texttt{notebooks/\allowbreak{}01\_\allowbreak{}ingest\_\allowbreak{}open\_\allowbreak{}meteo.\allowbreak{}py} \\
+Storage --- raw & Unity Catalog
+\textbf{volume} &
+\texttt{heatshield.\allowbreak{}landing.\allowbreak{}raw} \\
+Storage --- bronze & Lakeflow pipeline
+\textbf{streaming tables} fed by
+\textbf{Auto Loader}
+(\texttt{read\_\allowbreak{}files}) &
+\texttt{bronze.\allowbreak{}open\_\allowbreak{}meteo\_\allowbreak{}archive\_\allowbreak{}raw},
+\texttt{bronze.\allowbreak{}open\_\allowbreak{}meteo\_\allowbreak{}geocoding\_\allowbreak{}raw} \\
+Processing --- silver & Streaming tables
+with \textbf{expectations}, a quarantine
+table, an \textbf{AUTO CDC} flow (SCD
+type 1), materialized views for
+dimensions &
+\texttt{silver.\allowbreak{}weather\_\allowbreak{}hourly},
+\texttt{silver.\allowbreak{}weather\_\allowbreak{}hourly\_\allowbreak{}validated},
+\texttt{silver.\allowbreak{}weather\_\allowbreak{}hourly\_\allowbreak{}quarantine},
+\texttt{silver.\allowbreak{}dim\_\allowbreak{}city},
+\texttt{silver.\allowbreak{}city\_\allowbreak{}reference} \\
+Processing --- gold &
+\textbf{Materialized views} (incremental
+refresh) with window functions &
+\texttt{gold.\allowbreak{}city\_\allowbreak{}daily\_\allowbreak{}heat},
+\texttt{gold.\allowbreak{}city\_\allowbreak{}daily\_\allowbreak{}status},
+\texttt{gold.\allowbreak{}city\_\allowbreak{}heat\_\allowbreak{}thresholds},
+\texttt{gold.\allowbreak{}heatwave\_\allowbreak{}events},
+\texttt{gold.\allowbreak{}city\_\allowbreak{}yearly\_\allowbreak{}summary},
+\texttt{gold.\allowbreak{}city\_\allowbreak{}monthly\_\allowbreak{}anomaly},
+\texttt{gold.\allowbreak{}city\_\allowbreak{}latest\_\allowbreak{}status} \\
+Orchestration & \textbf{Lakeflow Job}
+with parameters and a daily schedule &
+\texttt{heatshield\_\allowbreak{}daily\_\allowbreak{}refresh} \\
+Serving & \textbf{Serverless SQL
+warehouse}, \textbf{AI/BI dashboard},
+\textbf{Genie} agent & "HeatShield
+Pakistan" dashboard, "Ask HeatShield"
+Genie agent \\
+Quality & Pipeline expectations +
+validation notebook (the last job task)
+& \texttt{ops.\allowbreak{}dq\_\allowbreak{}results},
+\texttt{ops.\allowbreak{}ingest\_\allowbreak{}log} \\
+Deployment & \textbf{Git folder} +
+\textbf{Declarative Automation Bundle}
+deployed from the workspace &
+\texttt{databricks.\allowbreak{}yml},
+\texttt{resources/\allowbreak{}*.\allowbreak{}yml} \\
+\end{longtable}
+
+\hypertarget{data-flow-formats-and-schedule}{%
+\subsubsection{Data flow, formats and
+schedule}\label{data-flow-formats-and-schedule}}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{Ingest (batch)} --- the
+  notebook calls the API once per city
+  per year (backfill) or for the last 14
+  days (incremental) and writes each
+  response \textbf{byte-for-byte} as
+  JSON into the volume
+  (\texttt{archive/\allowbreak{}city=\allowbreak{}\textless{}id\textgreater{}/\allowbreak{}year=\allowbreak{}\textless{}yyyy\textgreater{}/\allowbreak{}…json}).
+  Files are written under a temporary
+  \texttt{\_\allowbreak{}inprogress\_\allowbreak{}} name and
+  renamed when complete so Auto Loader
+  never reads half a file.
+\item
+  \textbf{Bronze (incremental)} --- Auto
+  Loader discovers only new files and
+  stores one row per file: the nested
+  \texttt{hourly} struct of arrays plus
+  the source path and landing time.
+\item
+  \textbf{Silver} ---
+  \texttt{arrays\_\allowbreak{}zip} + \texttt{inline}
+  turn nine parallel arrays into one row
+  per city-hour; values are typed; two
+  independent metrics are derived (Stull
+  wet-bulb, NOAA heat index); six
+  expectations drop or flag bad rows;
+  rejects go to a quarantine table;
+  \textbf{AUTO CDC} keeps the newest
+  value per
+  \texttt{(city\_\allowbreak{}id,\ observed\_\allowbreak{}at)}, so
+  overlapping incremental windows and
+  ERA5T → ERA5 revisions never duplicate
+  data.
+\item
+  \textbf{Gold} --- daily aggregates,
+  per-city thresholds (95th percentile
+  of daily Tmax, 2015--2024), heatwave
+  detection with a
+  \emph{gaps-and-islands} window query
+  (≥ 3 consecutive hot days), yearly and
+  monthly summaries.
+\item
+  \textbf{Serve} --- the dashboard and
+  Genie query gold through the SQL
+  warehouse.
+\end{enumerate}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.3546}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.6454}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Format
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Where
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+JSON (as received) & landing volume ---
+API responses \\
+CSV & landing volume --- reference city
+list \\
+Delta & every bronze, silver, gold and
+ops table \\
+\end{longtable}
+
+\textbf{Schedule:} batch, daily at
+\textbf{07:30 PKT} (ERA5 is published
+with a \textasciitilde5-day delay, so
+daily is ample); backfill on demand with
+\texttt{mode=\allowbreak{}backfill}.
+
+\hypertarget{security-choices}{%
+\subsubsection{Security
+choices}\label{security-choices}}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{No secrets exist.} Open-Meteo
+  is keyless; Databricks code arrives
+  through a public Git folder and is
+  deployed from inside the workspace, so
+  no personal access token was ever
+  created.
+\item
+  \textbf{Least privilege by structure:}
+  everything lives in one catalog
+  (\texttt{heatshield}) owned by the
+  project user; readers would be granted
+  \texttt{USE\ CATALOG} +
+  \texttt{SELECT} on \texttt{gold} only.
+  Raw data in \texttt{landing} is never
+  exposed to BI users.
+\item
+  \textbf{Identifiers redacted} from
+  screenshots and docs (workspace URL,
+  workspace ID, e-mail).
+\item
+  Jobs and pipelines \textbf{run as} the
+  deploying user; in a team setting this
+  would be a service principal.
+\end{itemize}
+
+\hypertarget{naming-conventions}{%
+\subsubsection{Naming
+conventions}\label{naming-conventions}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.1618}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3860}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.4522}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Thing
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Convention
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Example
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Catalog & project name &
+\texttt{heatshield} \\
+Schema & medallion layer or purpose &
+\texttt{landing}, \texttt{bronze},
+\texttt{silver}, \texttt{gold},
+\texttt{ops} \\
+Tables & \texttt{snake\_\allowbreak{}case},
+\texttt{\textless{}subject\textgreater{}\_\allowbreak{}\textless{}grain\textgreater{}}
+& \texttt{weather\_\allowbreak{}hourly},
+\texttt{city\_\allowbreak{}daily\_\allowbreak{}heat} \\
+Raw tables & suffix \texttt{\_\allowbreak{}raw} &
+\texttt{open\_\allowbreak{}meteo\_\allowbreak{}archive\_\allowbreak{}raw} \\
+Columns & unit suffix &
+\texttt{temperature\_\allowbreak{}c},
+\texttt{relative\_\allowbreak{}humidity\_\allowbreak{}pct},
+\texttt{wind\_\allowbreak{}speed\_\allowbreak{}kmh},
+\texttt{precip\_\allowbreak{}mm} \\
+Landing files & Hive-style folders +
+source + range + UTC run stamp &
+\texttt{city=\allowbreak{}karachi/\allowbreak{}year=\allowbreak{}2015/\allowbreak{}karachi\_\allowbreak{}2015\_\allowbreak{}20261205T152400Z.\allowbreak{}json} \\
+Jobs / pipelines &
+\texttt{heatshield\_\allowbreak{}\textless{}purpose\textgreater{}}
+& \texttt{heatshield\_\allowbreak{}daily\_\allowbreak{}refresh},
+\texttt{heatshield\_\allowbreak{}medallion} \\
+Notebooks & \texttt{NN\_\allowbreak{}verb\_\allowbreak{}object} in
+run order &
+\texttt{01\_\allowbreak{}ingest\_\allowbreak{}open\_\allowbreak{}meteo},
+\texttt{03\_\allowbreak{}validate} \\
+\end{longtable}

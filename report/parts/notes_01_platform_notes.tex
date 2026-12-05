@@ -1,0 +1,203 @@
+\hypertarget{phase-1--learning-the-platform--databricks}{%
+\subsection{Phase 1 · Learning the
+platform ---
+Databricks}\label{phase-1--learning-the-platform--databricks}}
+
+\hypertarget{core-components-plain-terms}{%
+\subsubsection{Core components (plain
+terms)}\label{core-components-plain-terms}}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.2358}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3884}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3758}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Component
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+What it is, simply
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Where HeatShield uses it
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Workspace} & The web app where
+notebooks, files, jobs, pipelines and
+dashboards live. & Everything below. \\
+\textbf{Serverless compute} & Spark that
+starts on demand; no clusters to size or
+switch off. Free Edition offers
+\emph{only} serverless. & Notebook
+tasks, the pipeline, the SQL
+warehouse. \\
+\textbf{Unity Catalog} & One catalogue
+and permission system for all data:
+\texttt{catalog.\allowbreak{}schema.\allowbreak{}table}, plus
+\textbf{volumes} for raw files. &
+Catalog \texttt{heatshield} with schemas
+\texttt{landing}, \texttt{bronze},
+\texttt{silver}, \texttt{gold},
+\texttt{ops}. \\
+\textbf{Delta Lake} & The table format:
+Parquet files plus a transaction log,
+giving ACID writes, time travel and
+schema enforcement. & Every table. \\
+\textbf{Auto Loader}
+(\texttt{read\_\allowbreak{}files}) & Incrementally
+discovers new files in cloud storage and
+loads only what is new. & Bronze
+streaming tables. \\
+\textbf{Lakeflow Spark Declarative
+Pipelines} & You declare \emph{what}
+each table should contain (SQL or
+Python); the engine works out order,
+retries, incremental refresh and
+data-quality \textbf{expectations}. &
+The bronze → silver → gold pipeline. \\
+\textbf{Lakeflow Jobs} & Orchestrator: a
+graph of tasks (notebooks, pipelines,
+SQL\ldots) with schedules and
+parameters. &
+\texttt{heatshield\_\allowbreak{}daily\_\allowbreak{}refresh}. \\
+\textbf{Databricks SQL warehouse} &
+Serverless SQL engine for BI queries. &
+Serves the dashboard and Genie. \\
+\textbf{AI/BI Dashboards \& Genie} &
+Built-in dashboards, plus a chat
+interface that turns plain-English
+questions into SQL over chosen tables. &
+Heat-stress dashboard and the "Ask
+HeatShield" Genie agent. \\
+\textbf{Git folders \& bundles} & A Git
+repo cloned into the workspace; a
+\emph{bundle} (\texttt{databricks.\allowbreak{}yml})
+describes jobs and pipelines as code and
+deploys them. & The whole project is
+deployed from this repo. \\
+\end{longtable}
+
+\hypertarget{what-the-getting-started-material-teaches-about-the-interface}{%
+\subsubsection{What the getting-started
+material teaches about the
+interface}\label{what-the-getting-started-material-teaches-about-the-interface}}
+
+The official ETL quick start ("Build an
+ETL pipeline with Apache Spark") walks a
+beginner through the left sidebar
+(\textbf{New}, \textbf{Compute}),
+creating a notebook, running cells with
+\textbf{Shift + Enter}, ingesting JSON
+incrementally with \textbf{Auto Loader}
+into a Delta table, previewing it with
+\texttt{display()}, and turning the
+notebook into a job with the
+\textbf{Schedule} button (\textbf{Run
+now}, then the \textbf{Last run} link to
+inspect output). The Free Edition guide
+adds that the workspace is
+serverless-only and quota-limited, and
+points to the SQL editor, Genie and
+Lakeflow as the main tools for exploring
+data and building pipelines.
+
+\hypertarget{what-problem-does-databricks-solve-and-how-is-it-different}{%
+\subsubsection{What problem does
+Databricks solve, and how is it
+different?}\label{what-problem-does-databricks-solve-and-how-is-it-different}}
+
+Organisations used to keep a
+\textbf{data lake} (cheap files, any
+format, but no transactions or quality
+guarantees) \emph{and} a \textbf{data
+warehouse} (fast, reliable SQL, but
+expensive and closed). Data was copied
+between them and drifted.
+Databricks\textquotesingle{} answer is
+the \textbf{lakehouse}: keep data once,
+in open formats (Delta / Parquet,
+Iceberg) in object storage, and add
+warehouse features on top --- ACID
+transactions, governance through Unity
+Catalog, fast SQL, streaming and ML on
+the \emph{same} tables.
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.2957}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.7043}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Compared with
+\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright
+Main difference
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Snowflake & Snowflake is a managed SQL
+warehouse first; Databricks is
+Spark-first and runs Python, streaming
+and ML natively on open-format
+tables. \\
+AWS Glue + Athena + S3 & Same open-lake
+idea, but assembled from separate
+services; Databricks gives one
+workspace, one catalogue and declarative
+pipelines with built-in quality
+checks. \\
+Kafka & Kafka moves events; it does not
+store analytical tables or run SQL/BI.
+Databricks can \emph{consume} Kafka. \\
+Microsoft Fabric & Closest in spirit
+(OneLake + Spark + Power BI) but tied to
+the Microsoft ecosystem and
+capacity-based licensing. \\
+\end{longtable}
+
+\textbf{Why it fits HeatShield:} weather
+arrives as nested JSON files that need
+incremental loading, heavy array-to-row
+transformation, window-function
+analytics over millions of hourly rows
+and a BI layer --- one platform, open
+formats, and a free tier that does not
+expire before the demo.
+
+\hypertarget{free-edition-constraints-we-designed-around}{%
+\subsubsection{Free Edition constraints
+we designed
+around}\label{free-edition-constraints-we-designed-around}}
+
+\begin{itemize}
+\tightlist
+\item
+  Serverless only; one SQL warehouse
+  (2X-Small); one active pipeline per
+  type; max 5 concurrent job tasks.
+\item
+  Outbound internet limited to trusted
+  domains --- tested on day one:
+  \texttt{archive-api.\allowbreak{}open-meteo.\allowbreak{}com},
+  \texttt{geocoding-api.\allowbreak{}open-meteo.\allowbreak{}com},
+  GitHub and PyPI are reachable (see
+  \texttt{notebooks/\allowbreak{}00\_\allowbreak{}setup.\allowbreak{}py}).
+\item
+  No personal access tokens needed: code
+  arrives through a \textbf{Git folder}
+  and is deployed from the
+  workspace\textquotesingle s
+  \textbf{Deployments} panel, so no
+  secret ever leaves the platform.
+\end{itemize}
+
+\textbf{Sources:} Databricks Free
+Edition guide and limitations page;
+Databricks "Build an ETL pipeline with
+Apache Spark" quick start
+(docs.databricks.com, accessed Dec
+2026).
