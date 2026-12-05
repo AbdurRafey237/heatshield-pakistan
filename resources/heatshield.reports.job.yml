@@ -1,0 +1,22 @@
+resources:
+  jobs:
+    heatshield_reports:
+      name: heatshield_reports
+      description: >
+        On-demand reporting: headline results for the report/presentation and the Phase 6
+        optimise / cost / secret-scan checks. Not scheduled.
+      max_concurrent_runs: 1
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+      tasks:
+        - task_key: results_summary
+          notebook_task:
+            notebook_path: ../notebooks/05_results_summary.py
+        - task_key: optimise_and_cost
+          depends_on:
+            - task_key: results_summary
+          notebook_task:
+            notebook_path: ../notebooks/04_optimise_and_cost.py
+      tags:
+        project: heatshield
