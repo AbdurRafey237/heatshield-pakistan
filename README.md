@@ -21,7 +21,7 @@
 |---|---|
 | 🌡️ **Measures humid heat, not just heat** | Tracks **wet-bulb temperature** — heat and humidity combined — for 16 cities, hour by hour, since 2015. |
 | 🔥 **Finds heatwaves on its own** | Each city gets its own "very hot" threshold; 3+ hot days in a row become a heatwave event, ranked by heat load. |
-| ✅ **Proves it's right** | 6 in-pipeline expectations, a quarantine table and a 15-check quality gate — including "did we detect the deadly June 2015 Karachi heatwave?" |
+| ✅ **Proves it's right** | 6 in-pipeline expectations, a quarantine table and a 14-check quality gate — including "did we detect the deadly June 2015 Karachi heatwave?" |
 | 🧠 **Answers in plain English** | An AI/BI dashboard plus a Genie agent: *"Which heatwaves had the highest heat load?"* |
 
 ## 🏗️ Architecture
