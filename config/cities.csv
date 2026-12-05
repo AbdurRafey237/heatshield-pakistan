@@ -1,0 +1,17 @@
+city_id,query_name,region,priority
+jacobabad,Jacobabad,Sindh plains,1
+karachi,Karachi,Coastal,2
+sibi,Sibi,Balochistan,3
+turbat,Turbat,Balochistan,4
+nawabshah,Nawabshah,Sindh plains,5
+larkana,Larkana,Sindh plains,6
+sukkur,Sukkur,Sindh plains,7
+hyderabad,Hyderabad,Sindh plains,8
+multan,Multan,Punjab plains,9
+bahawalpur,Bahawalpur,Punjab plains,10
+dera_ismail_khan,Dera Ismail Khan,North,11
+lahore,Lahore,Punjab plains,12
+peshawar,Peshawar,North,13
+islamabad,Islamabad,North,14
+quetta,Quetta,Balochistan,15
+gwadar,Gwadar,Coastal,16

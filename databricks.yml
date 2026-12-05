@@ -1,0 +1,23 @@
+# HeatShield Pakistan — Declarative Automation Bundle (formerly Databricks Asset Bundles)
+# Deploy from a terminal:   databricks bundle deploy      (then: databricks bundle run heatshield_daily_refresh)
+# or from the workspace:    open this Git folder → Deployments → Deploy
+bundle:
+  name: heatshield_pakistan
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Unity Catalog catalog that holds every HeatShield object
+    default: heatshield
+  warehouse_id:
+    description: SQL warehouse that serves the AI/BI dashboard
+    lookup:
+      warehouse: Serverless Starter Warehouse
+
+targets:
+  free:
+    default: true
+    workspace:
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}

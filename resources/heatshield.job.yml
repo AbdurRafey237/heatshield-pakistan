@@ -1,0 +1,41 @@
+resources:
+  jobs:
+    heatshield_daily_refresh:
+      name: heatshield_daily_refresh
+      description: >
+        Ingest the latest ERA5 hours from Open-Meteo, refresh the bronze/silver/gold pipeline,
+        then run the data-quality gate. Run with mode=backfill to (re)load history.
+      max_concurrent_runs: 1
+      timeout_seconds: 7200
+      schedule:
+        quartz_cron_expression: "0 30 7 * * ?"   # 07:30 every day
+        timezone_id: Asia/Karachi
+        pause_status: UNPAUSED
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: mode
+          default: incremental
+        - name: start_date
+          default: "2015-01-01"
+        - name: lookback_days
+          default: "14"
+        - name: max_requests
+          default: "400"
+      tasks:
+        - task_key: ingest_open_meteo
+          notebook_task:
+            notebook_path: ../notebooks/01_ingest_open_meteo.py
+        - task_key: refresh_lakehouse
+          depends_on:
+            - task_key: ingest_open_meteo
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.heatshield_medallion.id}
+            full_refresh: false
+        - task_key: validate_outputs
+          depends_on:
+            - task_key: refresh_lakehouse
+          notebook_task:
+            notebook_path: ../notebooks/03_validate.py
+      tags:
+        project: heatshield

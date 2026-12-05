@@ -1,0 +1,23 @@
+resources:
+  pipelines:
+    heatshield_medallion:
+      name: heatshield_medallion
+      catalog: ${var.catalog}
+      schema: silver            # default schema; files publish to bronze/silver/gold explicitly
+      serverless: true
+      photon: true
+      channel: CURRENT
+      continuous: false         # triggered: the job decides when to refresh
+      development: false
+      root_path: ../pipelines/heatshield
+      libraries:
+        - file:
+            path: ../pipelines/heatshield/01_bronze.sql
+        - file:
+            path: ../pipelines/heatshield/02_silver.sql
+        - file:
+            path: ../pipelines/heatshield/03_gold.sql
+      configuration:
+        landing_path: /Volumes/${var.catalog}/landing/raw/open_meteo
+      tags:
+        project: heatshield
