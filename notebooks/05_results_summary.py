@@ -13,9 +13,14 @@ pd.set_option("display.width", 220)
 pd.set_option("display.max_columns", 30)
 
 
+REPORT = []
+
+
 def show(title, sql, n=40):
     df = spark.sql(sql).limit(n).toPandas()
-    print(f"\n### {title}\n" + (df.to_string(index=False) if len(df) else "(no rows)"))
+    block = f"### {title}\n" + (df.to_string(index=False) if len(df) else "(no rows)")
+    REPORT.append(block)
+    print("\n" + block)
     return df
 
 # COMMAND ----------
@@ -81,8 +86,8 @@ FROM {C}.gold.city_yearly_summary WHERE obs_year BETWEEN 2015 AND 2025
 GROUP BY city_name ORDER BY c_per_decade DESC""")
 
 show("Stress-level distribution (city-days)", f"""
-SELECT heat_stress_level, COUNT(*) city_days, ROUND(100*COUNT(*)/SUM(COUNT(*)) OVER (), 1) pct
-FROM {C}.gold.city_daily_status GROUP BY heat_stress_level ORDER BY MIN(heat_stress_rank)""")
+SELECT heat_stress_rank, heat_stress_level, COUNT(*) city_days, ROUND(100*COUNT(*)/SUM(COUNT(*)) OVER (), 1) pct
+FROM {C}.gold.city_daily_status GROUP BY heat_stress_rank, heat_stress_level ORDER BY heat_stress_rank""")
 
 show("Latest status", f"""
 SELECT city_name, latest_date, tmax_c, wet_bulb_max_c, heat_stress_level, in_heatwave, wet_bulb_max_7d_c
@@ -98,3 +103,13 @@ show("Latest data-quality gate", f"""
 SELECT check_group, check_name, severity, passed, observed_value
 FROM {C}.ops.dq_results WHERE run_id = (SELECT max_by(run_id, checked_at) FROM {C}.ops.dq_results)
 ORDER BY check_group, check_name""")
+
+# COMMAND ----------
+
+# MAGIC %md ## Everything above in one block (also returned as the task's exit value)
+
+# COMMAND ----------
+
+full = "\n\n".join(REPORT)
+print(full)
+dbutils.notebook.exit(full[:60000])

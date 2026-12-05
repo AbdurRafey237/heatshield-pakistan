@@ -81,18 +81,25 @@ def heatmap(name, title, dataset, x, y, color, desc=None):
                          "y": {"fieldName": y[0], "displayName": y[2], "scale": {"type": "categorical"}},
                          "color": {"fieldName": color[0], "displayName": color[2],
                                    "scale": {"type": "quantitative",
-                                             "colorRamp": {"mode": "scheme", "scheme": "yelloworangered"}}}},
+                                             "colorRamp": {"mode": "scheme", "scheme": "reds"}}}},
                      "frame": frame}}
 
 
 def table(name, title, dataset, cols):
     fields = [f(c, f"`{c}`") for c, _ in cols]
-    columns = [{"fieldName": c, "displayName": label, "type": "string", "displayAs": "string",
-                "visible": True, "order": i, "title": label, "alignContent": "left"} for i, (c, label) in enumerate(cols)]
+    columns = []
+    for i, (c, label) in enumerate(cols):
+        columns.append({
+            "fieldName": c, "displayName": label, "title": label, "type": "string", "displayAs": "string",
+            "visible": True, "order": i, "alignContent": "left", "allowSearch": False, "allowHTML": False,
+            "highlightLinks": False, "useMonospaceFont": False, "preserveWhitespace": False,
+            "booleanValues": ["false", "true"], "imageUrlTemplate": "{{ @ }}", "imageTitleTemplate": "{{ @ }}",
+            "imageWidth": "", "imageHeight": "", "linkUrlTemplate": "{{ @ }}", "linkTextTemplate": "{{ @ }}",
+            "linkTitleTemplate": "{{ @ }}", "linkOpenInNewTab": True})
     return {"name": name, "queries": [q(dataset, fields, disaggregated=True)],
             "spec": {"version": 1, "widgetType": "table", "encodings": {"columns": columns},
                      "invisibleColumns": [], "allowHTMLByDefault": False, "itemsPerPage": 12,
-                     "condensed": True, "withRowNumber": False,
+                     "paginationSize": "default", "condensed": True, "withRowNumber": False,
                      "frame": {"showTitle": True, "title": title}}}
 
 
@@ -122,10 +129,10 @@ overview = [
     place(counter("c_events", "Heatwave events detected", "ds_events", "COUNT(`heatwave_event_id`)", "events"), 0, 3, 2, 2),
     place(counter("c_peak_wb", "Highest wet-bulb (°C)", "ds_daily", "MAX(`wet_bulb_max_c`)", "peak_wb"), 2, 3, 2, 2),
     place(counter("c_danger", "City-days at Danger or worse", "ds_daily", "COUNT_IF(`heat_stress_rank` >= 2)", "danger_days"), 4, 3, 2, 2),
-    place(chart("l_wb", "Daily maximum wet-bulb temperature", "line", "ds_daily",
-                ("obs_date", "`obs_date`", "Date"), ("wb", "MAX(`wet_bulb_max_c`)", "Max wet-bulb (°C)"),
+    place(chart("l_wb", "Monthly peak wet-bulb temperature by city", "line", "ds_daily",
+                ("month", 'DATE_TRUNC("MONTH", `obs_date`)', "Month"), ("wb", "MAX(`wet_bulb_max_c`)", "Peak wet-bulb (°C)"),
                 color=("city_name", "`city_name`", "City"),
-                desc="Hover to compare cities. 28 °C = Danger, 31 °C = Extreme."), 0, 5, 6, 7),
+                desc="Hover to compare cities; narrow the date range for daily detail. 28 °C = Danger, 31 °C = Extreme."), 0, 5, 6, 7),
     place(chart("b_hw_days", "Heatwave days per year", "bar", "ds_yearly",
                 ("obs_year", "`obs_year`", "Year"), ("hw", "SUM(`heatwave_days`)", "Heatwave days"),
                 color=("region", "`region`", "Region"), xscale="categorical",
@@ -148,16 +155,16 @@ overview = [
 
 latest = [
     place(text("latest_title", "## Latest complete day\n"
-               "Each city's most recent full day of data (ERA5 arrives ~5 days late) and the worst value of the last 7 days."), 0, 0, 6, 1),
+               "Each city's most recent full day of data (ERA5 arrives ~5 days late) and the worst value of the last 7 days."), 0, 0, 6, 2),
     place(table("t_latest", "City status", "ds_latest",
                 [("city_name", "City"), ("region", "Region"), ("latest_date", "Date"), ("tmax_c", "Tmax °C"),
                  ("wet_bulb_max_c", "Max Tw °C"), ("heat_stress_level", "Stress level"),
                  ("wet_bulb_max_7d_c", "7-day max Tw °C"), ("in_heatwave", "In heatwave?"),
-                 ("population", "Population")]), 0, 1, 6, 9),
+                 ("population", "Population")]), 0, 2, 6, 9),
     place(chart("b_exposure", "Population exposure: person-hours with Tw ≥ 28 °C", "bar", "ds_yearly",
                 ("obs_year", "`obs_year`", "Year"), ("p", "SUM(`person_hours_wb_ge_28`)", "Person-hours"),
                 color=("city_name", "`city_name`", "City"), xscale="categorical",
-                desc="Hours of dangerous humid heat × city population (GeoNames)."), 0, 10, 6, 7),
+                desc="Hours of dangerous humid heat × city population (GeoNames)."), 0, 11, 6, 7),
 ]
 
 dashboard = {"datasets": datasets,

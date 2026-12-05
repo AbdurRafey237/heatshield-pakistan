@@ -510,8 +510,8 @@
                   "datasetName": "ds_daily",
                   "fields": [
                     {
-                      "name": "obs_date",
-                      "expression": "`obs_date`"
+                      "name": "month",
+                      "expression": "DATE_TRUNC(\"MONTH\", `obs_date`)"
                     },
                     {
                       "name": "wb",
@@ -531,15 +531,15 @@
               "widgetType": "line",
               "encodings": {
                 "x": {
-                  "fieldName": "obs_date",
-                  "displayName": "Date",
+                  "fieldName": "month",
+                  "displayName": "Month",
                   "scale": {
                     "type": "temporal"
                   }
                 },
                 "y": {
                   "fieldName": "wb",
-                  "displayName": "Max wet-bulb (\u00b0C)",
+                  "displayName": "Peak wet-bulb (\u00b0C)",
                   "scale": {
                     "type": "quantitative"
                   }
@@ -554,9 +554,9 @@
               },
               "frame": {
                 "showTitle": true,
-                "title": "Daily maximum wet-bulb temperature",
+                "title": "Monthly peak wet-bulb temperature by city",
                 "showDescription": true,
-                "description": "Hover to compare cities. 28 \u00b0C = Danger, 31 \u00b0C = Extreme."
+                "description": "Hover to compare cities; narrow the date range for daily detail. 28 \u00b0C = Danger, 31 \u00b0C = Extreme."
               },
               "mark": {
                 "colors": [
@@ -799,7 +799,7 @@
                     "type": "quantitative",
                     "colorRamp": {
                       "mode": "scheme",
-                      "scheme": "yelloworangered"
+                      "scheme": "reds"
                     }
                   }
                 }
@@ -949,88 +949,225 @@
                   {
                     "fieldName": "city_name",
                     "displayName": "City",
+                    "title": "City",
                     "type": "string",
                     "displayAs": "string",
                     "visible": true,
                     "order": 0,
-                    "title": "City",
-                    "alignContent": "left"
+                    "alignContent": "left",
+                    "allowSearch": false,
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true
                   },
                   {
                     "fieldName": "start_date",
                     "displayName": "Start",
+                    "title": "Start",
                     "type": "string",
                     "displayAs": "string",
                     "visible": true,
                     "order": 1,
-                    "title": "Start",
-                    "alignContent": "left"
+                    "alignContent": "left",
+                    "allowSearch": false,
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true
                   },
                   {
                     "fieldName": "end_date",
                     "displayName": "End",
+                    "title": "End",
                     "type": "string",
                     "displayAs": "string",
                     "visible": true,
                     "order": 2,
-                    "title": "End",
-                    "alignContent": "left"
+                    "alignContent": "left",
+                    "allowSearch": false,
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true
                   },
                   {
                     "fieldName": "duration_days",
                     "displayName": "Days",
+                    "title": "Days",
                     "type": "string",
                     "displayAs": "string",
                     "visible": true,
                     "order": 3,
-                    "title": "Days",
-                    "alignContent": "left"
+                    "alignContent": "left",
+                    "allowSearch": false,
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true
                   },
                   {
                     "fieldName": "peak_tmax_c",
                     "displayName": "Peak Tmax \u00b0C",
+                    "title": "Peak Tmax \u00b0C",
                     "type": "string",
                     "displayAs": "string",
                     "visible": true,
                     "order": 4,
-                    "title": "Peak Tmax \u00b0C",
-                    "alignContent": "left"
+                    "alignContent": "left",
+                    "allowSearch": false,
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true
                   },
                   {
                     "fieldName": "peak_wet_bulb_c",
                     "displayName": "Peak Tw \u00b0C",
+                    "title": "Peak Tw \u00b0C",
                     "type": "string",
                     "displayAs": "string",
                     "visible": true,
                     "order": 5,
-                    "title": "Peak Tw \u00b0C",
-                    "alignContent": "left"
+                    "alignContent": "left",
+                    "allowSearch": false,
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true
                   },
                   {
                     "fieldName": "heat_load_c_days",
                     "displayName": "Heat load \u00b0C\u00b7days",
+                    "title": "Heat load \u00b0C\u00b7days",
                     "type": "string",
                     "displayAs": "string",
                     "visible": true,
                     "order": 6,
-                    "title": "Heat load \u00b0C\u00b7days",
-                    "alignContent": "left"
+                    "alignContent": "left",
+                    "allowSearch": false,
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true
                   },
                   {
                     "fieldName": "severity",
                     "displayName": "Severity",
+                    "title": "Severity",
                     "type": "string",
                     "displayAs": "string",
                     "visible": true,
                     "order": 7,
-                    "title": "Severity",
-                    "alignContent": "left"
+                    "alignContent": "left",
+                    "allowSearch": false,
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true
                   }
                 ]
               },
               "invisibleColumns": [],
               "allowHTMLByDefault": false,
               "itemsPerPage": 12,
+              "paginationSize": "default",
               "condensed": true,
               "withRowNumber": false,
               "frame": {
@@ -1066,7 +1203,7 @@
             "x": 0,
             "y": 0,
             "width": 6,
-            "height": 1
+            "height": 2
           }
         },
         {
@@ -1127,98 +1264,252 @@
                   {
                     "fieldName": "city_name",
                     "displayName": "City",
+                    "title": "City",
                     "type": "string",
                     "displayAs": "string",
                     "visible": true,
                     "order": 0,
-                    "title": "City",
-                    "alignContent": "left"
+                    "alignContent": "left",
+                    "allowSearch": false,
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true
                   },
                   {
                     "fieldName": "region",
                     "displayName": "Region",
+                    "title": "Region",
                     "type": "string",
                     "displayAs": "string",
                     "visible": true,
                     "order": 1,
-                    "title": "Region",
-                    "alignContent": "left"
+                    "alignContent": "left",
+                    "allowSearch": false,
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true
                   },
                   {
                     "fieldName": "latest_date",
                     "displayName": "Date",
+                    "title": "Date",
                     "type": "string",
                     "displayAs": "string",
                     "visible": true,
                     "order": 2,
-                    "title": "Date",
-                    "alignContent": "left"
+                    "alignContent": "left",
+                    "allowSearch": false,
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true
                   },
                   {
                     "fieldName": "tmax_c",
                     "displayName": "Tmax \u00b0C",
+                    "title": "Tmax \u00b0C",
                     "type": "string",
                     "displayAs": "string",
                     "visible": true,
                     "order": 3,
-                    "title": "Tmax \u00b0C",
-                    "alignContent": "left"
+                    "alignContent": "left",
+                    "allowSearch": false,
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true
                   },
                   {
                     "fieldName": "wet_bulb_max_c",
                     "displayName": "Max Tw \u00b0C",
+                    "title": "Max Tw \u00b0C",
                     "type": "string",
                     "displayAs": "string",
                     "visible": true,
                     "order": 4,
-                    "title": "Max Tw \u00b0C",
-                    "alignContent": "left"
+                    "alignContent": "left",
+                    "allowSearch": false,
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true
                   },
                   {
                     "fieldName": "heat_stress_level",
                     "displayName": "Stress level",
+                    "title": "Stress level",
                     "type": "string",
                     "displayAs": "string",
                     "visible": true,
                     "order": 5,
-                    "title": "Stress level",
-                    "alignContent": "left"
+                    "alignContent": "left",
+                    "allowSearch": false,
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true
                   },
                   {
                     "fieldName": "wet_bulb_max_7d_c",
                     "displayName": "7-day max Tw \u00b0C",
+                    "title": "7-day max Tw \u00b0C",
                     "type": "string",
                     "displayAs": "string",
                     "visible": true,
                     "order": 6,
-                    "title": "7-day max Tw \u00b0C",
-                    "alignContent": "left"
+                    "alignContent": "left",
+                    "allowSearch": false,
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true
                   },
                   {
                     "fieldName": "in_heatwave",
                     "displayName": "In heatwave?",
+                    "title": "In heatwave?",
                     "type": "string",
                     "displayAs": "string",
                     "visible": true,
                     "order": 7,
-                    "title": "In heatwave?",
-                    "alignContent": "left"
+                    "alignContent": "left",
+                    "allowSearch": false,
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true
                   },
                   {
                     "fieldName": "population",
                     "displayName": "Population",
+                    "title": "Population",
                     "type": "string",
                     "displayAs": "string",
                     "visible": true,
                     "order": 8,
-                    "title": "Population",
-                    "alignContent": "left"
+                    "alignContent": "left",
+                    "allowSearch": false,
+                    "allowHTML": false,
+                    "highlightLinks": false,
+                    "useMonospaceFont": false,
+                    "preserveWhitespace": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "imageHeight": "",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkOpenInNewTab": true
                   }
                 ]
               },
               "invisibleColumns": [],
               "allowHTMLByDefault": false,
               "itemsPerPage": 12,
+              "paginationSize": "default",
               "condensed": true,
               "withRowNumber": false,
               "frame": {
@@ -1229,7 +1520,7 @@
           },
           "position": {
             "x": 0,
-            "y": 1,
+            "y": 2,
             "width": 6,
             "height": 9
           }
@@ -1316,7 +1607,7 @@
           },
           "position": {
             "x": 0,
-            "y": 10,
+            "y": 11,
             "width": 6,
             "height": 7
           }
