@@ -1,0 +1,1327 @@
+{
+  "datasets": [
+    {
+      "name": "ds_daily",
+      "displayName": "Daily status per city",
+      "queryLines": [
+        "SELECT s.city_id, c.city_name, c.region, s.obs_date, s.obs_year, s.obs_month, s.tmax_c, s.tmin_c,\n",
+        "       s.rh_mean_pct, s.wet_bulb_max_c, s.heat_index_max_c, s.hours_wb_ge_28, s.hours_wb_ge_31,\n",
+        "       s.is_hot_day, s.in_heatwave, s.heat_stress_level, s.heat_stress_rank, s.tmax_p95_c\n",
+        "FROM heatshield.gold.city_daily_status s JOIN heatshield.silver.dim_city c USING (city_id)"
+      ]
+    },
+    {
+      "name": "ds_events",
+      "displayName": "Heatwave events",
+      "queryLines": [
+        "SELECT e.*, c.region\n",
+        "FROM heatshield.gold.heatwave_events e JOIN heatshield.silver.dim_city c USING (city_id)"
+      ]
+    },
+    {
+      "name": "ds_yearly",
+      "displayName": "Yearly summary",
+      "queryLines": [
+        "SELECT * FROM heatshield.gold.city_yearly_summary"
+      ]
+    },
+    {
+      "name": "ds_latest",
+      "displayName": "Latest status",
+      "queryLines": [
+        "SELECT * FROM heatshield.gold.city_latest_status"
+      ]
+    },
+    {
+      "name": "ds_monthly",
+      "displayName": "Monthly anomaly",
+      "queryLines": [
+        "SELECT m.*, c.city_name, c.region\n",
+        "FROM heatshield.gold.city_monthly_anomaly m JOIN heatshield.silver.dim_city c USING (city_id)"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "overview",
+      "displayName": "Heat stress monitor",
+      "layout": [
+        {
+          "widget": {
+            "name": "title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# HeatShield Pakistan\n",
+                "Daily **heat stress** in 16 Pakistani cities, measured as **wet-bulb temperature (Tw)** \u2014 heat and humidity combined. Tw \u2265 28 \u00b0C is *Danger*, Tw \u2265 31 \u00b0C is *Extreme* (near the measured limit for healthy adults). Source: ERA5 reanalysis via Open-Meteo (CC BY 4.0), refreshed daily at 07:30 PKT."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "f_city",
+            "queries": [
+              {
+                "name": "f_f_city_ds_daily",
+                "query": {
+                  "datasetName": "ds_daily",
+                  "fields": [
+                    {
+                      "name": "city_name",
+                      "expression": "`city_name`"
+                    },
+                    {
+                      "name": "city_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_f_city_ds_events",
+                "query": {
+                  "datasetName": "ds_events",
+                  "fields": [
+                    {
+                      "name": "city_name",
+                      "expression": "`city_name`"
+                    },
+                    {
+                      "name": "city_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_f_city_ds_yearly",
+                "query": {
+                  "datasetName": "ds_yearly",
+                  "fields": [
+                    {
+                      "name": "city_name",
+                      "expression": "`city_name`"
+                    },
+                    {
+                      "name": "city_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_f_city_ds_latest",
+                "query": {
+                  "datasetName": "ds_latest",
+                  "fields": [
+                    {
+                      "name": "city_name",
+                      "expression": "`city_name`"
+                    },
+                    {
+                      "name": "city_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_f_city_ds_monthly",
+                "query": {
+                  "datasetName": "ds_monthly",
+                  "fields": [
+                    {
+                      "name": "city_name",
+                      "expression": "`city_name`"
+                    },
+                    {
+                      "name": "city_name_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "city_name",
+                    "displayName": "City",
+                    "queryName": "f_f_city_ds_daily"
+                  },
+                  {
+                    "fieldName": "city_name",
+                    "displayName": "City",
+                    "queryName": "f_f_city_ds_events"
+                  },
+                  {
+                    "fieldName": "city_name",
+                    "displayName": "City",
+                    "queryName": "f_f_city_ds_yearly"
+                  },
+                  {
+                    "fieldName": "city_name",
+                    "displayName": "City",
+                    "queryName": "f_f_city_ds_latest"
+                  },
+                  {
+                    "fieldName": "city_name",
+                    "displayName": "City",
+                    "queryName": "f_f_city_ds_monthly"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "City"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 2,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "f_region",
+            "queries": [
+              {
+                "name": "f_f_region_ds_daily",
+                "query": {
+                  "datasetName": "ds_daily",
+                  "fields": [
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "region_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_f_region_ds_events",
+                "query": {
+                  "datasetName": "ds_events",
+                  "fields": [
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "region_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_f_region_ds_yearly",
+                "query": {
+                  "datasetName": "ds_yearly",
+                  "fields": [
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "region_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_f_region_ds_latest",
+                "query": {
+                  "datasetName": "ds_latest",
+                  "fields": [
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "region_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "f_f_region_ds_monthly",
+                "query": {
+                  "datasetName": "ds_monthly",
+                  "fields": [
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "region_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "region",
+                    "displayName": "Region",
+                    "queryName": "f_f_region_ds_daily"
+                  },
+                  {
+                    "fieldName": "region",
+                    "displayName": "Region",
+                    "queryName": "f_f_region_ds_events"
+                  },
+                  {
+                    "fieldName": "region",
+                    "displayName": "Region",
+                    "queryName": "f_f_region_ds_yearly"
+                  },
+                  {
+                    "fieldName": "region",
+                    "displayName": "Region",
+                    "queryName": "f_f_region_ds_latest"
+                  },
+                  {
+                    "fieldName": "region",
+                    "displayName": "Region",
+                    "queryName": "f_f_region_ds_monthly"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Region"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 2,
+            "width": 2,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "f_date",
+            "queries": [
+              {
+                "name": "f_f_date_ds_daily",
+                "query": {
+                  "datasetName": "ds_daily",
+                  "fields": [
+                    {
+                      "name": "obs_date",
+                      "expression": "`obs_date`"
+                    },
+                    {
+                      "name": "obs_date_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-date-range-picker",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "obs_date",
+                    "displayName": "Date range",
+                    "queryName": "f_f_date_ds_daily"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Date range"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 2,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "c_events",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_events",
+                  "fields": [
+                    {
+                      "name": "events",
+                      "expression": "COUNT(`heatwave_event_id`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "events",
+                  "displayName": "Heatwave events detected"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Heatwave events detected"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "c_peak_wb",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_daily",
+                  "fields": [
+                    {
+                      "name": "peak_wb",
+                      "expression": "MAX(`wet_bulb_max_c`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "peak_wb",
+                  "displayName": "Highest wet-bulb (\u00b0C)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Highest wet-bulb (\u00b0C)"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 3,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "c_danger",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_daily",
+                  "fields": [
+                    {
+                      "name": "danger_days",
+                      "expression": "COUNT_IF(`heat_stress_rank` >= 2)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "danger_days",
+                  "displayName": "City-days at Danger or worse"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "City-days at Danger or worse"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 3,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "l_wb",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_daily",
+                  "fields": [
+                    {
+                      "name": "obs_date",
+                      "expression": "`obs_date`"
+                    },
+                    {
+                      "name": "wb",
+                      "expression": "MAX(`wet_bulb_max_c`)"
+                    },
+                    {
+                      "name": "city_name",
+                      "expression": "`city_name`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "obs_date",
+                  "displayName": "Date",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "wb",
+                  "displayName": "Max wet-bulb (\u00b0C)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "city_name",
+                  "displayName": "City",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Daily maximum wet-bulb temperature",
+                "showDescription": true,
+                "description": "Hover to compare cities. 28 \u00b0C = Danger, 31 \u00b0C = Extreme."
+              },
+              "mark": {
+                "colors": [
+                  "#c81e3a",
+                  "#ef6c2f",
+                  "#f6b44a",
+                  "#2b7bb9",
+                  "#6a3d9a",
+                  "#33a02c",
+                  "#b15928",
+                  "#1f78b4",
+                  "#e31a1c",
+                  "#ff7f00",
+                  "#cab2d6",
+                  "#fb9a99",
+                  "#a6cee3",
+                  "#b2df8a",
+                  "#fdbf6f",
+                  "#999999"
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 6,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "b_hw_days",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_yearly",
+                  "fields": [
+                    {
+                      "name": "obs_year",
+                      "expression": "`obs_year`"
+                    },
+                    {
+                      "name": "hw",
+                      "expression": "SUM(`heatwave_days`)"
+                    },
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "obs_year",
+                  "displayName": "Year",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "hw",
+                  "displayName": "Heatwave days",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "region",
+                  "displayName": "Region",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Heatwave days per year",
+                "showDescription": true,
+                "description": "A heatwave = 3+ consecutive days above the city's own 95th-percentile Tmax."
+              },
+              "mark": {
+                "colors": [
+                  "#c81e3a",
+                  "#ef6c2f",
+                  "#f6b44a",
+                  "#2b7bb9",
+                  "#6a3d9a",
+                  "#33a02c",
+                  "#b15928",
+                  "#1f78b4",
+                  "#e31a1c",
+                  "#ff7f00",
+                  "#cab2d6",
+                  "#fb9a99",
+                  "#a6cee3",
+                  "#b2df8a",
+                  "#fdbf6f",
+                  "#999999"
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 12,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "b_danger_hours",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_yearly",
+                  "fields": [
+                    {
+                      "name": "city_name",
+                      "expression": "`city_name`"
+                    },
+                    {
+                      "name": "h",
+                      "expression": "SUM(`hours_wb_ge_28`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "city_name",
+                  "displayName": "City",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "h",
+                  "displayName": "Hours with Tw \u2265 28 \u00b0C",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Hours at Danger wet-bulb (\u2265 28 \u00b0C) by city"
+              },
+              "mark": {
+                "colors": [
+                  "#c81e3a",
+                  "#ef6c2f",
+                  "#f6b44a",
+                  "#2b7bb9",
+                  "#6a3d9a",
+                  "#33a02c",
+                  "#b15928",
+                  "#1f78b4",
+                  "#e31a1c",
+                  "#ff7f00",
+                  "#cab2d6",
+                  "#fb9a99",
+                  "#a6cee3",
+                  "#b2df8a",
+                  "#fdbf6f",
+                  "#999999"
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 12,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "hm_calendar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_monthly",
+                  "fields": [
+                    {
+                      "name": "obs_month",
+                      "expression": "`obs_month`"
+                    },
+                    {
+                      "name": "obs_year",
+                      "expression": "`obs_year`"
+                    },
+                    {
+                      "name": "wb",
+                      "expression": "MAX(`max_wet_bulb_c`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "heatmap",
+              "encodings": {
+                "x": {
+                  "fieldName": "obs_month",
+                  "displayName": "Month",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "obs_year",
+                  "displayName": "Year",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "color": {
+                  "fieldName": "wb",
+                  "displayName": "Peak wet-bulb (\u00b0C)",
+                  "scale": {
+                    "type": "quantitative",
+                    "colorRamp": {
+                      "mode": "scheme",
+                      "scheme": "yelloworangered"
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Heat calendar: monthly peak wet-bulb (\u00b0C)",
+                "showDescription": true,
+                "description": "Pick one city in the filter above for its own calendar."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 19,
+            "width": 3,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "l_anom",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_monthly",
+                  "fields": [
+                    {
+                      "name": "month_start",
+                      "expression": "`month_start`"
+                    },
+                    {
+                      "name": "a",
+                      "expression": "AVG(`tmax_anomaly_c`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "month_start",
+                  "displayName": "Month",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "a",
+                  "displayName": "Anomaly (\u00b0C)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Monthly Tmax anomaly vs 2015\u20132024 normal",
+                "showDescription": true,
+                "description": "Average across selected cities. Positive = hotter than that month's normal."
+              },
+              "mark": {
+                "colors": [
+                  "#c81e3a",
+                  "#ef6c2f",
+                  "#f6b44a",
+                  "#2b7bb9",
+                  "#6a3d9a",
+                  "#33a02c",
+                  "#b15928",
+                  "#1f78b4",
+                  "#e31a1c",
+                  "#ff7f00",
+                  "#cab2d6",
+                  "#fb9a99",
+                  "#a6cee3",
+                  "#b2df8a",
+                  "#fdbf6f",
+                  "#999999"
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 19,
+            "width": 3,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "t_events",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_events",
+                  "fields": [
+                    {
+                      "name": "city_name",
+                      "expression": "`city_name`"
+                    },
+                    {
+                      "name": "start_date",
+                      "expression": "`start_date`"
+                    },
+                    {
+                      "name": "end_date",
+                      "expression": "`end_date`"
+                    },
+                    {
+                      "name": "duration_days",
+                      "expression": "`duration_days`"
+                    },
+                    {
+                      "name": "peak_tmax_c",
+                      "expression": "`peak_tmax_c`"
+                    },
+                    {
+                      "name": "peak_wet_bulb_c",
+                      "expression": "`peak_wet_bulb_c`"
+                    },
+                    {
+                      "name": "heat_load_c_days",
+                      "expression": "`heat_load_c_days`"
+                    },
+                    {
+                      "name": "severity",
+                      "expression": "`severity`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "city_name",
+                    "displayName": "City",
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 0,
+                    "title": "City",
+                    "alignContent": "left"
+                  },
+                  {
+                    "fieldName": "start_date",
+                    "displayName": "Start",
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 1,
+                    "title": "Start",
+                    "alignContent": "left"
+                  },
+                  {
+                    "fieldName": "end_date",
+                    "displayName": "End",
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 2,
+                    "title": "End",
+                    "alignContent": "left"
+                  },
+                  {
+                    "fieldName": "duration_days",
+                    "displayName": "Days",
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 3,
+                    "title": "Days",
+                    "alignContent": "left"
+                  },
+                  {
+                    "fieldName": "peak_tmax_c",
+                    "displayName": "Peak Tmax \u00b0C",
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 4,
+                    "title": "Peak Tmax \u00b0C",
+                    "alignContent": "left"
+                  },
+                  {
+                    "fieldName": "peak_wet_bulb_c",
+                    "displayName": "Peak Tw \u00b0C",
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 5,
+                    "title": "Peak Tw \u00b0C",
+                    "alignContent": "left"
+                  },
+                  {
+                    "fieldName": "heat_load_c_days",
+                    "displayName": "Heat load \u00b0C\u00b7days",
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 6,
+                    "title": "Heat load \u00b0C\u00b7days",
+                    "alignContent": "left"
+                  },
+                  {
+                    "fieldName": "severity",
+                    "displayName": "Severity",
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 7,
+                    "title": "Severity",
+                    "alignContent": "left"
+                  }
+                ]
+              },
+              "invisibleColumns": [],
+              "allowHTMLByDefault": false,
+              "itemsPerPage": 12,
+              "condensed": true,
+              "withRowNumber": false,
+              "frame": {
+                "showTitle": true,
+                "title": "Most severe heatwaves (sorted by heat load)"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 27,
+            "width": 6,
+            "height": 8
+          }
+        }
+      ]
+    },
+    {
+      "name": "latest",
+      "displayName": "Latest & exposure",
+      "layout": [
+        {
+          "widget": {
+            "name": "latest_title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Latest complete day\n",
+                "Each city's most recent full day of data (ERA5 arrives ~5 days late) and the worst value of the last 7 days."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "t_latest",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_latest",
+                  "fields": [
+                    {
+                      "name": "city_name",
+                      "expression": "`city_name`"
+                    },
+                    {
+                      "name": "region",
+                      "expression": "`region`"
+                    },
+                    {
+                      "name": "latest_date",
+                      "expression": "`latest_date`"
+                    },
+                    {
+                      "name": "tmax_c",
+                      "expression": "`tmax_c`"
+                    },
+                    {
+                      "name": "wet_bulb_max_c",
+                      "expression": "`wet_bulb_max_c`"
+                    },
+                    {
+                      "name": "heat_stress_level",
+                      "expression": "`heat_stress_level`"
+                    },
+                    {
+                      "name": "wet_bulb_max_7d_c",
+                      "expression": "`wet_bulb_max_7d_c`"
+                    },
+                    {
+                      "name": "in_heatwave",
+                      "expression": "`in_heatwave`"
+                    },
+                    {
+                      "name": "population",
+                      "expression": "`population`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "city_name",
+                    "displayName": "City",
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 0,
+                    "title": "City",
+                    "alignContent": "left"
+                  },
+                  {
+                    "fieldName": "region",
+                    "displayName": "Region",
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 1,
+                    "title": "Region",
+                    "alignContent": "left"
+                  },
+                  {
+                    "fieldName": "latest_date",
+                    "displayName": "Date",
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 2,
+                    "title": "Date",
+                    "alignContent": "left"
+                  },
+                  {
+                    "fieldName": "tmax_c",
+                    "displayName": "Tmax \u00b0C",
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 3,
+                    "title": "Tmax \u00b0C",
+                    "alignContent": "left"
+                  },
+                  {
+                    "fieldName": "wet_bulb_max_c",
+                    "displayName": "Max Tw \u00b0C",
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 4,
+                    "title": "Max Tw \u00b0C",
+                    "alignContent": "left"
+                  },
+                  {
+                    "fieldName": "heat_stress_level",
+                    "displayName": "Stress level",
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 5,
+                    "title": "Stress level",
+                    "alignContent": "left"
+                  },
+                  {
+                    "fieldName": "wet_bulb_max_7d_c",
+                    "displayName": "7-day max Tw \u00b0C",
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 6,
+                    "title": "7-day max Tw \u00b0C",
+                    "alignContent": "left"
+                  },
+                  {
+                    "fieldName": "in_heatwave",
+                    "displayName": "In heatwave?",
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 7,
+                    "title": "In heatwave?",
+                    "alignContent": "left"
+                  },
+                  {
+                    "fieldName": "population",
+                    "displayName": "Population",
+                    "type": "string",
+                    "displayAs": "string",
+                    "visible": true,
+                    "order": 8,
+                    "title": "Population",
+                    "alignContent": "left"
+                  }
+                ]
+              },
+              "invisibleColumns": [],
+              "allowHTMLByDefault": false,
+              "itemsPerPage": 12,
+              "condensed": true,
+              "withRowNumber": false,
+              "frame": {
+                "showTitle": true,
+                "title": "City status"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 6,
+            "height": 9
+          }
+        },
+        {
+          "widget": {
+            "name": "b_exposure",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_yearly",
+                  "fields": [
+                    {
+                      "name": "obs_year",
+                      "expression": "`obs_year`"
+                    },
+                    {
+                      "name": "p",
+                      "expression": "SUM(`person_hours_wb_ge_28`)"
+                    },
+                    {
+                      "name": "city_name",
+                      "expression": "`city_name`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "obs_year",
+                  "displayName": "Year",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "p",
+                  "displayName": "Person-hours",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "city_name",
+                  "displayName": "City",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Population exposure: person-hours with Tw \u2265 28 \u00b0C",
+                "showDescription": true,
+                "description": "Hours of dangerous humid heat \u00d7 city population (GeoNames)."
+              },
+              "mark": {
+                "colors": [
+                  "#c81e3a",
+                  "#ef6c2f",
+                  "#f6b44a",
+                  "#2b7bb9",
+                  "#6a3d9a",
+                  "#33a02c",
+                  "#b15928",
+                  "#1f78b4",
+                  "#e31a1c",
+                  "#ff7f00",
+                  "#cab2d6",
+                  "#fb9a99",
+                  "#a6cee3",
+                  "#b2df8a",
+                  "#fdbf6f",
+                  "#999999"
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 6,
+            "height": 7
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" font-family="'Segoe UI', Inter, Helvetica, Arial, sans-serif">
+  <defs>
+    <clipPath id="clip"><rect width="1200" height="300" rx="22"/></clipPath>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1a0f1f"/>
+      <stop offset="0.55" stop-color="#3b1020"/>
+      <stop offset="1" stop-color="#6b1424"/>
+    </linearGradient>
+    <linearGradient id="heat" x1="0" x2="1">
+      <stop offset="0" stop-color="#ffd166"/><stop offset="0.45" stop-color="#ef6c2f"/><stop offset="1" stop-color="#e4223b"/>
+    </linearGradient>
+    <linearGradient id="merc" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#e4223b"/><stop offset="0.6" stop-color="#ef6c2f"/><stop offset="1" stop-color="#ffd166"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.85" cy="0.2" r="0.6">
+      <stop offset="0" stop-color="#ffb347" stop-opacity="0.45"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="300" rx="22" fill="url(#bg)"/>
+  <rect width="1200" height="300" rx="22" fill="url(#glow)"/>
+  <!-- warming stripes along the bottom -->
+  <g opacity="0.9" clip-path="url(#clip)">
+    <rect x="0" y="268" width="1200" height="32" fill="url(#heat)"/>
+  </g>
+  <!-- thermometer -->
+  <g transform="translate(86,52)">
+    <rect x="22" y="0" width="36" height="150" rx="18" fill="#ffffff" opacity="0.12" stroke="#ffffff" stroke-opacity="0.6" stroke-width="3"/>
+    <rect x="32" y="34" width="16" height="120" rx="8" fill="url(#merc)"/>
+    <circle cx="40" cy="168" r="30" fill="#e4223b" stroke="#ffffff" stroke-opacity="0.6" stroke-width="3"/>
+    <g stroke="#ffffff" stroke-opacity="0.7" stroke-width="3">
+      <line x1="62" y1="30" x2="74" y2="30"/><line x1="62" y1="60" x2="74" y2="60"/>
+      <line x1="62" y1="90" x2="74" y2="90"/><line x1="62" y1="120" x2="74" y2="120"/>
+    </g>
+  </g>
+  <text x="210" y="128" font-size="64" font-weight="800" fill="#ffffff">HeatShield Pakistan</text>
+  <text x="212" y="174" font-size="24" fill="#ffd9c2">A Databricks lakehouse that measures dangerous humid heat</text>
+  <text x="212" y="206" font-size="24" fill="#ffd9c2">in 16 cities — and spots heatwaves automatically.</text>
+  <text x="212" y="246" font-size="17" fill="#ffffff" opacity="0.75">ERA5 · Auto Loader · Lakeflow pipeline · Delta Lake · AUTO CDC · AI/BI · Genie</text>
+</svg>

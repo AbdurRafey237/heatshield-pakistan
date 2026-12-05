@@ -8,7 +8,6 @@ resources:
       photon: true
       channel: CURRENT
       continuous: false         # triggered: the job decides when to refresh
-      development: false
       root_path: ../pipelines/heatshield
       libraries:
         - file:
