@@ -189,7 +189,10 @@ with mlflow.start_run(run_name=f"challenger_{dt.datetime.utcnow():%Y%m%d_%H%M}")
                                     input_example=test[FEATURES].head(5), registered_model_name=MODEL_NAME)
     run_id = run.info.run_id
 
-new_version = client.search_model_versions(f"name='{MODEL_NAME}' and run_id='{run_id}'")[0].version
+# Unity Catalog search only filters by name, so pick this run's version in Python
+new_version = getattr(info, "registered_model_version", None) or max(
+    int(v.version) for v in client.search_model_versions(f"name = '{MODEL_NAME}'") if v.run_id == run_id)
+new_version = str(new_version)
 
 # champion / challenger: score the current champion on exactly the same test days
 try:
